@@ -1,0 +1,468 @@
+import Foundation
+import SwiftUI
+import Observation
+
+/// Central application state. Manages device connection, file browsing, and transfers.
+@Observable
+@MainActor
+final class AppModel {
+    
+    // MARK: - Device State
+    
+    /// Devices discovered by the last scan.
+    private(set) var discoveredDevices: [DeviceInfo] = []
+    
+    /// Currently connected device (nil if disconnected).
+    private(set) var connectedDevice: ConnectedDevice?
+    
+    /// Whether a scan is in progress.
+    private(set) var isScanning = false
+    
+    /// Error message from the last failed operation.
+    private(set) var lastError: String?
+    
+    // MARK: - File Browser State
+    
+    /// Currently selected storage ID.
+    private(set) var selectedStorageId: UInt32 = 0
+    
+    /// Files/folders in the current directory.
+    private(set) var currentEntries: [MTPEntry] = []
+    
+    /// Navigation breadcrumb path.
+    private(set) var path: [PathSegment] = []
+    
+    /// Stack of (folderId, storageId) for back navigation.
+    private(set) var navigationHistory: [(folderId: UInt32, storageId: UInt32)] = []
+    private var forwardHistory: [(folderId: UInt32, storageId: UInt32)] = []
+    
+    /// Currently selected entries (for multi-select).
+    var selection: Set<MTPEntry.ID> = []
+    
+    /// Current folder ID being viewed.
+    private(set) var currentFolderId: UInt32 = ConnectedDevice.rootFolderId
+    
+    /// Whether files are loading.
+    private(set) var isLoadingFiles = false
+    
+    /// View mode (grid or list).
+    var viewMode: ViewMode = .grid
+    
+    /// Search/filter text.
+    var searchText: String = ""
+    
+    /// Sorted column for list view.
+    var sortColumn: SortColumn = .name
+    var sortAscending: Bool = true
+    
+    enum SortColumn: String, CaseIterable {
+        case name, size, date
+    }
+    
+    // MARK: - Transfer State
+    
+    /// Active and recent transfers.
+    private(set) var transfers: [TransferItem] = []
+    
+    /// Whether the transfer panel is visible.
+    var showTransferPanel = false
+    
+    // MARK: - Drop State
+    
+    /// Whether a drag is hovering over the content area.
+    var isDropTargeted = false
+    
+    // MARK: - Private
+    
+    private let mtp = MTPService.shared
+    private var scanTimer: Timer?
+    private var isCancelled = false
+    
+    // MARK: - Init
+    
+    init() {
+        // Start with an initial scan
+        Task { await scanForDevices() }
+    }
+    
+    // MARK: - Device Discovery
+    
+    /// Scan for connected MTP devices.
+    func scanForDevices() async {
+        guard !isScanning else { return }
+        // Don't rescan while a device is connected — it can disturb the live MTP session.
+        guard connectedDevice == nil else { return }
+        isScanning = true
+        lastError = nil
+        
+        do {
+            let devices = try await mtp.scanDevices()
+            discoveredDevices = devices
+            
+            // Auto-connect if exactly one device found
+            if devices.count == 1, connectedDevice == nil {
+                await connectToDevice(devices[0])
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
+        
+        isScanning = false
+    }
+    
+    /// Start periodic device scanning.
+    func startMonitoring() {
+        scanTimer?.invalidate()
+        scanTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                await self?.scanForDevices()
+            }
+        }
+    }
+    
+    /// Stop periodic device scanning.
+    func stopMonitoring() {
+        scanTimer?.invalidate()
+        scanTimer = nil
+    }
+    
+    // MARK: - Connection
+    
+    /// Connect to a device.
+    func connectToDevice(_ device: DeviceInfo) async {
+        lastError = nil
+        
+        do {
+            let connected = try await mtp.connect(deviceId: device.id)
+            connectedDevice = connected
+            
+            // Select first storage
+            if let firstStorage = connected.storages.first {
+                selectedStorageId = firstStorage.id
+            }
+            
+            // Navigate to root
+            currentFolderId = ConnectedDevice.rootFolderId
+            path = [PathSegment(id: ConnectedDevice.rootFolderId, name: connected.friendlyName)]
+            navigationHistory = []
+            forwardHistory = []
+            
+            await loadFiles()
+            
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+    
+    /// Disconnect the current device.
+    func disconnect() async {
+        await mtp.disconnect()
+        connectedDevice = nil
+        currentEntries = []
+        path = []
+        selection = []
+        discoveredDevices = []
+    }
+    
+    /// Select a different storage volume.
+    func selectStorage(_ storageId: UInt32) async {
+        selectedStorageId = storageId
+        currentFolderId = ConnectedDevice.rootFolderId
+        path = [PathSegment(id: ConnectedDevice.rootFolderId, name: connectedDevice?.friendlyName ?? "Device")]
+        navigationHistory = []
+        forwardHistory = []
+        await loadFiles()
+    }
+    
+    // MARK: - File Navigation
+    
+    /// Load files in the current folder.
+    func loadFiles() async {
+        guard connectedDevice != nil else { return }
+        isLoadingFiles = true
+        
+        do {
+            let entries = try await mtp.listFiles(
+                parentId: currentFolderId,
+                storageId: selectedStorageId
+            )
+            currentEntries = filterAndSort(entries)
+            isLoadingFiles = false
+        } catch {
+            lastError = error.localizedDescription
+            isLoadingFiles = false
+        }
+    }
+    
+    /// Navigate into a folder.
+    func openFolder(_ entry: MTPEntry) async {
+        navigationHistory.append((currentFolderId, selectedStorageId))
+        forwardHistory = []
+        
+        currentFolderId = entry.id
+        path.append(PathSegment(id: entry.id, name: entry.name))
+        selection = []
+        
+        await loadFiles()
+    }
+    
+    /// Navigate up one level.
+    func goUp() async {
+        guard path.count > 1 else { return }
+        navigationHistory.append((currentFolderId, selectedStorageId))
+        
+        path.removeLast()
+        currentFolderId = path.last?.id ?? ConnectedDevice.rootFolderId
+        selection = []
+        
+        await loadFiles()
+    }
+    
+    /// Navigate back.
+    func goBack() async {
+        guard let last = navigationHistory.popLast() else { return }
+        forwardHistory.append((currentFolderId, selectedStorageId))
+        
+        currentFolderId = last.folderId
+        selectedStorageId = last.storageId
+        
+        // Rebuild path
+        if currentFolderId == ConnectedDevice.rootFolderId {
+            path = [PathSegment(id: currentFolderId, name: connectedDevice?.friendlyName ?? "Device")]
+        } else {
+            // We need to reconstruct the path — for now, just go to root
+            path = [PathSegment(id: ConnectedDevice.rootFolderId, name: connectedDevice?.friendlyName ?? "Device")]
+        }
+        
+        selection = []
+        await loadFiles()
+    }
+    
+    /// Navigate to a specific breadcrumb segment.
+    func navigateToSegment(_ segment: PathSegment) async {
+        guard let index = path.firstIndex(where: { $0.id == segment.id }) else { return }
+        guard index < path.count - 1 else { return }
+        
+        // Remove segments after this one
+        path = Array(path.prefix(index + 1))
+        currentFolderId = segment.id
+        selection = []
+        
+        await loadFiles()
+    }
+    
+    /// Refresh the current folder.
+    func refresh() async {
+        await loadFiles()
+    }
+    
+    // MARK: - File Operations
+    
+    /// Download a file to the user's Downloads folder.
+    func downloadEntry(_ entry: MTPEntry) async {
+        guard !entry.isDirectory else { return }
+        
+        let downloadsFolder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
+        let destinationPath = downloadsFolder.appendingPathComponent(entry.name).path
+        
+        // Add unique filename if exists
+        var finalPath = destinationPath
+        var counter = 1
+        while FileManager.default.fileExists(atPath: finalPath) {
+            let name = (entry.name as NSString).deletingPathExtension
+            let ext = (entry.name as NSString).pathExtension
+            finalPath = downloadsFolder.appendingPathComponent("\(name) (\(counter)).\(ext)").path
+            counter += 1
+        }
+        
+        let transfer = TransferItem(
+            id: UUID(),
+            name: entry.name,
+            direction: .download,
+            sourcePath: "mtp://\(entry.id)",
+            destinationPath: finalPath,
+            totalBytes: entry.size
+        )
+        
+        addTransfer(transfer)
+        
+        do {
+            try await mtp.downloadFile(fileId: entry.id, to: finalPath) { [weak self] sent, total in
+                Task { @MainActor [weak self] in
+                    self?.updateTransferProgress(transfer.id, sent: sent, total: total)
+                }
+            }
+            updateTransferState(transfer.id, .completed)
+        } catch {
+            updateTransferState(transfer.id, .failed(error.localizedDescription))
+            lastError = error.localizedDescription
+        }
+    }
+    
+    /// Upload files from local URLs to the current folder.
+    func uploadFiles(urls: [URL]) async {
+        guard let device = connectedDevice else { return }
+        
+        for url in urls {
+            let filePath = url.path
+            let fileName = url.lastPathComponent
+            
+            // Get file size
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: filePath),
+                  let fileSize = attrs[.size] as? UInt64 else { continue }
+            
+            // Skip directories for now (could be expanded)
+            var isDir: ObjCBool = false
+            FileManager.default.fileExists(atPath: filePath, isDirectory: &isDir)
+            if isDir.boolValue { continue }
+            
+            let transfer = TransferItem(
+                id: UUID(),
+                name: fileName,
+                direction: .upload,
+                sourcePath: filePath,
+                destinationPath: "mtp://\(currentFolderId)/\(fileName)",
+                totalBytes: fileSize
+            )
+            
+            addTransfer(transfer)
+            
+            do {
+                try await mtp.uploadFile(
+                    from: filePath,
+                    toParentId: currentFolderId,
+                    storageId: selectedStorageId
+                ) { [weak self] sent, total in
+                    Task { @MainActor [weak self] in
+                        self?.updateTransferProgress(transfer.id, sent: sent, total: total)
+                    }
+                }
+                updateTransferState(transfer.id, .completed)
+            } catch {
+                updateTransferState(transfer.id, .failed(error.localizedDescription))
+                lastError = error.localizedDescription
+            }
+        }
+        
+        // Refresh after uploads
+        await loadFiles()
+        _ = device // suppress unused warning
+    }
+    
+    /// Delete selected entries.
+    func deleteSelected() async {
+        guard let device = connectedDevice else { return }
+        
+        let toDelete = currentEntries.filter { selection.contains($0.id) }
+        
+        for entry in toDelete {
+            do {
+                try await mtp.deleteObject(objectId: entry.id)
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+        
+        selection = []
+        await loadFiles()
+    }
+    
+    /// Create a new folder in the current directory.
+    func createFolder(name: String) async {
+        guard connectedDevice != nil else { return }
+        
+        do {
+            _ = try await mtp.createFolder(
+                name: name,
+                parentId: currentFolderId,
+                storageId: selectedStorageId
+            )
+            await loadFiles()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+    
+    /// Rename an entry.
+    func renameEntry(_ entry: MTPEntry, to newName: String) async {
+        guard connectedDevice != nil else { return }
+        
+        do {
+            try await mtp.renameObject(objectId: entry.id, newName: newName)
+            await loadFiles()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+    
+    // MARK: - Transfer Management
+    
+    private func addTransfer(_ transfer: TransferItem) {
+        transfers.append(transfer)
+        showTransferPanel = true
+    }
+    
+    private func updateTransferProgress(_ id: UUID, sent: UInt64, total: UInt64) {
+        guard let index = transfers.firstIndex(where: { $0.id == id }) else { return }
+        transfers[index].transferredBytes = sent
+        if transfers[index].state != .transferring {
+            transfers[index].state = .transferring
+            transfers[index].startTime = Date()
+        }
+    }
+    
+    private func updateTransferState(_ id: UUID, _ state: TransferState) {
+        guard let index = transfers.firstIndex(where: { $0.id == id }) else { return }
+        transfers[index].state = state
+        if state == .completed || state == .failed("") || state == .cancelled {
+            transfers[index].endTime = Date()
+        }
+    }
+    
+    /// Clear completed transfers.
+    func clearCompletedTransfers() {
+        transfers.removeAll { $0.state == .completed || $0.state == .cancelled }
+        if transfers.isEmpty { showTransferPanel = false }
+    }
+    
+    // MARK: - Filtering & Sorting
+    
+    private func filterAndSort(_ entries: [MTPEntry]) -> [MTPEntry] {
+        var result = entries
+        
+        // Apply search filter
+        if !searchText.isEmpty {
+            result = result.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+        }
+        
+        // Sort
+        result.sort { a, b in
+            // Directories always first
+            if a.isDirectory != b.isDirectory { return a.isDirectory }
+            
+            switch sortColumn {
+            case .name:
+                return a.name.localizedCaseInsensitiveCompare(b.name) == (sortAscending ? .orderedAscending : .orderedDescending)
+            case .size:
+                return sortAscending ? a.size < b.size : a.size > b.size
+            case .date:
+                let dateA = a.modificationDate ?? .distantPast
+                let dateB = b.modificationDate ?? .distantPast
+                return sortAscending ? dateA < dateB : dateA > dateB
+            }
+        }
+        
+        return result
+    }
+    
+    /// Toggle sort column.
+    func toggleSort(_ column: SortColumn) {
+        if sortColumn == column {
+            sortAscending.toggle()
+        } else {
+            sortColumn = column
+            sortAscending = true
+        }
+    }
+}

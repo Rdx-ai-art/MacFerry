@@ -1,0 +1,54 @@
+name: AndroidFiles
+options:
+  bundleIdPrefix: com.hermes
+  deploymentTarget:
+    macOS: "26.0"
+  xcodeVersion: "27.1"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.2"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEAD_CODE_STRIPPING: YES
+    STRIP_INSTALLED_PRODUCT: YES
+    ALTERNATE_GROUP: staff
+    ALTERNATE_MODE: u+w,go-w,a+rX
+
+targets:
+  AndroidFiles:
+    type: application
+    platform: macOS
+    sources:
+      - path: AndroidFiles
+        excludes:
+          - "**/.gitkeep"
+    dependencies: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hermes.androidfiles
+        PRODUCT_NAME: AndroidFiles
+        INFOPLIST_FILE: AndroidFiles/Resources/Info.plist
+        INFOPLIST_KEY_NSUsbPrivateDescriptions: ""
+        HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/libmtp/include
+          - /opt/homebrew/include/libusb-1.0
+        LIBRARY_SEARCH_PATHS:
+          - $(SRCROOT)/libmtp/lib
+          - /opt/homebrew/lib
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -lmtp
+          - -lusb-1.0
+          - -framework
+          - IOKit
+          - -framework
+          - CoreFoundation
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/libmtp/include
+        MODULEMAP_FILE: $(SRCROOT)/libmtp/include/module.modulemap
+        ENABLE_HARDENED_RUNTIME: false
+    scheme:
+      testTargets: []
+      gatherCoverageData: false

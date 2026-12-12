@@ -1,0 +1,14 @@
+module CLIBMTP {
+    header "_stdint.h"
+    header "array.h"
+    header "chdk_live_view.h"
+    header "chdk_ptp.h"
+    header "compiletime-assert.h"
+    header "device-flags.h"
+    header "gphoto2-endian.h"
+    header "ptp.h"
+    header "libmtp.h"
+    export *
+    link "mtp"
+    link "usb-1.0"
+}
