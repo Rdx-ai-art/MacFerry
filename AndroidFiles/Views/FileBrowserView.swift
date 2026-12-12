@@ -1,5 +1,26 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import AppKit
+
+/// Makes an MTP file draggable out of the app (e.g. into Finder). Because the
+/// file lives on the device, it is downloaded to a temporary location on export
+/// and that URL is handed to the drag session.
+struct MTPDraggableFile: Transferable {
+    let entry: MTPEntry
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .data) { item in
+            let mtpEntry = item.entry
+            let safeName = (mtpEntry.name as NSString).lastPathComponent
+            let tempDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("AndroidFilesDrag-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            let tempURL = tempDir.appendingPathComponent(safeName)
+            try await MTPService.shared.downloadFile(fileId: mtpEntry.id, to: tempURL.path) { _, _ in }
+            return SentTransferredFile(tempURL, allowAccessingOriginalFile: true)
+        }
+    }
+}
 
 /// Main file browser view — shows files/folders in grid or list mode.
 struct FileBrowserView: View {
@@ -93,8 +114,6 @@ struct FileBrowserView: View {
     
     @ViewBuilder
     private var fileContent: some View {
-        @Bindable var model = model
-        
         switch model.viewMode {
         case .grid:
             FileGridView(entries: model.currentEntries)
@@ -116,13 +135,24 @@ struct FileGridView: View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 16) {
                 ForEach(entries) { entry in
-                    FileGridItem(entry: entry)
-                        .onTapGesture(count: 2) {
-                            openEntry(entry)
-                        }
-                        .contextMenu {
-                            entryContextMenu(entry)
-                        }
+                    if entry.isDirectory {
+                        FileGridItem(entry: entry)
+                            .onTapGesture(count: 2) {
+                                openEntry(entry)
+                            }
+                            .contextMenu {
+                                entryContextMenu(entry)
+                            }
+                    } else {
+                        FileGridItem(entry: entry)
+                            .onTapGesture(count: 2) {
+                                openEntry(entry)
+                            }
+                            .contextMenu {
+                                entryContextMenu(entry)
+                            }
+                            .draggable(MTPDraggableFile(entry: entry))
+                    }
                 }
             }
             .padding()
@@ -142,13 +172,15 @@ struct FileGridView: View {
     private func entryContextMenu(_ entry: MTPEntry) -> some View {
         if entry.isDirectory {
             Button("Open") { Task { await model.openFolder(entry) } }
-            Divider()
-            Button("Delete", role: .destructive) { Task { await model.deleteSelected() } }
         } else {
             Button("Download") { Task { await model.downloadEntry(entry) } }
-            Divider()
-            Button("Delete", role: .destructive) { Task { await model.deleteSelected() } }
         }
+        Divider()
+        Button("Open Downloads Folder") {
+            NSWorkspace.shared.open(model.downloadDirectory)
+        }
+        Divider()
+        Button("Delete", role: .destructive) { Task { await model.deleteSelected() } }
     }
 }
 
@@ -213,6 +245,10 @@ struct FileListView: View {
                     Text(entry.name)
                         .lineLimit(1)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    openEntry(entry)
+                }
             }
             .width(min: 150, ideal: 250)
             
@@ -237,11 +273,23 @@ struct FileListView: View {
                     Button("Download") { Task { await model.downloadEntry(entry) } }
                 }
                 Divider()
+                Button("Open Downloads Folder") {
+                    NSWorkspace.shared.open(model.downloadDirectory)
+                }
+                Divider()
                 Button("Delete", role: .destructive) {
                     model.selection = ids
                     Task { await model.deleteSelected() }
                 }
             }
+        }
+    }
+    
+    private func openEntry(_ entry: MTPEntry) {
+        if entry.isDirectory {
+            Task { await model.openFolder(entry) }
+        } else {
+            Task { await model.downloadEntry(entry) }
         }
     }
 }

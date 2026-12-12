@@ -24,12 +24,20 @@ struct ContentView: View {
                 }
                 .disabled(model.navigationHistory.isEmpty)
                 .help("Go back")
+                .keyboardShortcut("[", modifiers: .command)
                 
-                Button(action: { Task { await model.goUp() } }) {
-                    Label("Up", systemImage: "chevron.up")
+                Button(action: { Task { await model.goForward() } }) {
+                    Label("Forward", systemImage: "chevron.right")
                 }
-                .disabled(model.path.count <= 1)
-                .help("Go up")
+                .disabled(model.forwardHistory.isEmpty)
+                .help("Go forward")
+                .keyboardShortcut("]", modifiers: .command)
+                
+                Button(action: { Task { await model.goHome() } }) {
+                    Label("Home", systemImage: "house")
+                }
+                .disabled(model.connectedDevice == nil)
+                .help("Go to home directory")
             }
             
             ToolbarItemGroup(placement: .principal) {
@@ -37,13 +45,13 @@ struct ContentView: View {
             }
             
             ToolbarItemGroup(placement: .primaryAction) {
-                // View mode toggle
-                Picker("View", selection: $model.viewMode) {
-                    Label("Grid", systemImage: "square.grid.2x2")
-                    Label("List", systemImage: "list.bullet")
+                // View mode toggle (grid <-> list)
+                Button {
+                    model.viewMode = (model.viewMode == .grid) ? .list : .grid
+                } label: {
+                    Image(systemName: model.viewMode == .grid ? "list.bullet" : "square.grid.2x2")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                .help(model.viewMode == .grid ? "Show items as list" : "Show items as grid")
                 
                 Button(action: { showNewFolderSheet = true }) {
                     Label("New Folder", systemImage: "folder.badge.plus")

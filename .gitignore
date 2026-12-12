@@ -5,6 +5,7 @@
 *.app/
 DerivedData/
 build/
+*.swiftmodule/
 *.o
 *.d
 

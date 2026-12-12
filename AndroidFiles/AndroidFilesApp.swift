@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 @main
 struct AndroidFilesApp: App {
@@ -55,5 +56,59 @@ struct AndroidFilesApp: App {
                 .disabled(model.selection.isEmpty)
             }
         }
+        
+        Settings {
+            SettingsView()
+                .environment(model)
+        }
+    }
+}
+
+// MARK: - Settings
+
+/// Preferences window (Cmd+,) — currently the download location.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Save downloads to") {
+                    Text(model.downloadDirectory.path)
+                        .textSelection(.enabled)
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("Choose…") { chooseFolder() }
+                    Button("Open in Finder") { NSWorkspace.shared.open(model.downloadDirectory) }
+                    Button("Reset to Downloads") { resetToDownloads() }
+                }
+            } header: {
+                Text("Download Location")
+            } footer: {
+                Text("Files you download from your device are saved to this folder.")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 520)
+        .padding()
+    }
+    
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.message = "Choose where downloaded files will be saved"
+        if panel.runModal() == .OK, let url = panel.url {
+            model.setDownloadDirectory(url)
+        }
+    }
+    
+    private func resetToDownloads() {
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
+        model.setDownloadDirectory(downloads)
     }
 }

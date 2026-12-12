@@ -32,9 +32,22 @@ final class AppModel {
     /// Navigation breadcrumb path.
     private(set) var path: [PathSegment] = []
     
-    /// Stack of (folderId, storageId) for back navigation.
-    private(set) var navigationHistory: [(folderId: UInt32, storageId: UInt32)] = []
-    private var forwardHistory: [(folderId: UInt32, storageId: UInt32)] = []
+    /// A snapshot of navigation state, stored for back/forward history.
+    struct NavState {
+        let folderId: UInt32
+        let storageId: UInt32
+        let path: [PathSegment]
+    }
+
+    /// Convenience: snapshot of the current navigation state.
+    private var currentState: NavState {
+        NavState(folderId: currentFolderId, storageId: selectedStorageId, path: path)
+    }
+
+    /// Back-navigation stack.
+    private(set) var navigationHistory: [NavState] = []
+    /// Forward-navigation stack.
+    private(set) var forwardHistory: [NavState] = []
     
     /// Currently selected entries (for multi-select).
     var selection: Set<MTPEntry.ID> = []
@@ -72,6 +85,23 @@ final class AppModel {
     /// Whether a drag is hovering over the content area.
     var isDropTargeted = false
     
+    // MARK: - Download Settings
+    
+    private enum DefaultsKeys {
+        static let downloadDirectory = "downloadDirectoryPath"
+    }
+    
+    /// Folder where downloaded files are saved. Defaults to ~/Downloads.
+    var downloadDirectory: URL = FileManager.default
+        .urls(for: .downloadsDirectory, in: .userDomainMask).first
+        ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
+    
+    /// Change the download folder (persisted across launches).
+    func setDownloadDirectory(_ url: URL) {
+        downloadDirectory = url
+        UserDefaults.standard.set(url.path, forKey: DefaultsKeys.downloadDirectory)
+    }
+    
     // MARK: - Private
     
     private let mtp = MTPService.shared
@@ -81,6 +111,12 @@ final class AppModel {
     // MARK: - Init
     
     init() {
+        // Restore the saved download folder, if any.
+        if let saved = UserDefaults.standard.string(forKey: DefaultsKeys.downloadDirectory),
+           !saved.isEmpty {
+            downloadDirectory = URL(fileURLWithPath: saved, isDirectory: true)
+        }
+        
         // Start with an initial scan
         Task { await scanForDevices() }
     }
@@ -196,7 +232,7 @@ final class AppModel {
     
     /// Navigate into a folder.
     func openFolder(_ entry: MTPEntry) async {
-        navigationHistory.append((currentFolderId, selectedStorageId))
+        navigationHistory.append(currentState)
         forwardHistory = []
         
         currentFolderId = entry.id
@@ -206,33 +242,40 @@ final class AppModel {
         await loadFiles()
     }
     
-    /// Navigate up one level.
-    func goUp() async {
-        guard path.count > 1 else { return }
-        navigationHistory.append((currentFolderId, selectedStorageId))
+    /// Navigate back through history (restores the exact breadcrumb path).
+    func goBack() async {
+        guard let prev = navigationHistory.popLast() else { return }
+        forwardHistory.append(currentState)
         
-        path.removeLast()
-        currentFolderId = path.last?.id ?? ConnectedDevice.rootFolderId
+        currentFolderId = prev.folderId
+        selectedStorageId = prev.storageId
+        path = prev.path
+        
         selection = []
-        
         await loadFiles()
     }
     
-    /// Navigate back.
-    func goBack() async {
-        guard let last = navigationHistory.popLast() else { return }
-        forwardHistory.append((currentFolderId, selectedStorageId))
+    /// Navigate forward through history.
+    func goForward() async {
+        guard let next = forwardHistory.popLast() else { return }
+        navigationHistory.append(currentState)
         
-        currentFolderId = last.folderId
-        selectedStorageId = last.storageId
+        currentFolderId = next.folderId
+        selectedStorageId = next.storageId
+        path = next.path
         
-        // Rebuild path
-        if currentFolderId == ConnectedDevice.rootFolderId {
-            path = [PathSegment(id: currentFolderId, name: connectedDevice?.friendlyName ?? "Device")]
-        } else {
-            // We need to reconstruct the path — for now, just go to root
-            path = [PathSegment(id: ConnectedDevice.rootFolderId, name: connectedDevice?.friendlyName ?? "Device")]
-        }
+        selection = []
+        await loadFiles()
+    }
+    
+    /// Jump directly to the home (root) directory of the current storage.
+    func goHome() async {
+        guard connectedDevice != nil else { return }
+        navigationHistory.append(currentState)
+        forwardHistory = []
+        
+        currentFolderId = ConnectedDevice.rootFolderId
+        path = [PathSegment(id: ConnectedDevice.rootFolderId, name: connectedDevice?.friendlyName ?? "Device")]
         
         selection = []
         await loadFiles()
@@ -242,6 +285,9 @@ final class AppModel {
     func navigateToSegment(_ segment: PathSegment) async {
         guard let index = path.firstIndex(where: { $0.id == segment.id }) else { return }
         guard index < path.count - 1 else { return }
+        
+        navigationHistory.append(currentState)
+        forwardHistory = []
         
         // Remove segments after this one
         path = Array(path.prefix(index + 1))
@@ -262,8 +308,7 @@ final class AppModel {
     func downloadEntry(_ entry: MTPEntry) async {
         guard !entry.isDirectory else { return }
         
-        let downloadsFolder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
+        let downloadsFolder = downloadDirectory
         let destinationPath = downloadsFolder.appendingPathComponent(entry.name).path
         
         // Add unique filename if exists
@@ -272,7 +317,8 @@ final class AppModel {
         while FileManager.default.fileExists(atPath: finalPath) {
             let name = (entry.name as NSString).deletingPathExtension
             let ext = (entry.name as NSString).pathExtension
-            finalPath = downloadsFolder.appendingPathComponent("\(name) (\(counter)).\(ext)").path
+            let uniqueName = ext.isEmpty ? "\(name) (\(counter))" : "\(name) (\(counter)).\(ext)"
+            finalPath = downloadsFolder.appendingPathComponent(uniqueName).path
             counter += 1
         }
         

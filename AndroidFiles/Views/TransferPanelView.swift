@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// Bottom panel showing active file transfers with progress.
 struct TransferPanelView: View {
@@ -14,6 +15,12 @@ struct TransferPanelView: View {
                     .font(.headline)
                 
                 Spacer()
+                
+                Text("Save to: \(model.downloadDirectory.path)")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                 
                 Text("\(activeCount) active")
                     .font(.caption)
@@ -76,6 +83,18 @@ struct TransferRow: View {
                 Text(transfer.sizeText)
                     .font(.caption)
                     .foregroundStyle(.tertiary)
+                
+                // Reveal completed downloads in Finder
+                if transfer.state == .completed, transfer.direction == .download {
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: transfer.destinationPath)])
+                    } label: {
+                        Image(systemName: "folder")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Show in Finder")
+                }
             }
             
             // Progress bar
