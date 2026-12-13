@@ -152,13 +152,28 @@ final class AppModel {
         isScanning = false
     }
     
-    /// Start periodic device scanning.
+    /// Start the periodic health check.
     func startMonitoring() {
         scanTimer?.invalidate()
         scanTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                await self?.scanForDevices()
+                await self?.monitorTick()
             }
+        }
+    }
+    
+    /// Periodic health check: while connected, verify the device is still on
+    /// the bus — when it was unplugged, tear the stale state down instead of
+    /// showing files that can no longer be reached. While disconnected, look
+    /// for devices and auto-connect.
+    private func monitorTick() async {
+        if let device = connectedDevice {
+            let present = await mtp.isDevicePresent(deviceId: device.id)
+            if !present {
+                await handleDeviceGone()
+            }
+        } else {
+            await scanForDevices()
         }
     }
     
@@ -206,6 +221,24 @@ final class AppModel {
         selection = []
         pendingDeletion = []
         discoveredDevices = []
+    }
+    
+    /// The connected device disappeared from the bus (unplugged, or its USB
+    /// mode was toggled on the phone) — release the dead handle and clear all
+    /// stale state so the UI falls back to the "no device" experience instead
+    /// of showing an unreachable file listing.
+    func handleDeviceGone() async {
+        await mtp.disconnect()
+        connectedDevice = nil
+        currentEntries = []
+        allEntries = []
+        path = []
+        selection = []
+        navigationHistory = []
+        forwardHistory = []
+        pendingDeletion = []
+        discoveredDevices = []
+        lastError = nil
     }
     
     /// Select a different storage volume.
@@ -306,8 +339,17 @@ final class AppModel {
         await loadFiles()
     }
     
-    /// Refresh the current folder.
+    /// Refresh the current folder — after verifying the device is still on
+    /// the bus. A dead handle silently returned an empty listing instead of
+    /// noticing the unplug, which left the sidebar showing a stale device.
     func refresh() async {
+        if let device = connectedDevice {
+            let present = await mtp.isDevicePresent(deviceId: device.id)
+            if !present {
+                await handleDeviceGone()
+                return
+            }
+        }
         await loadFiles()
     }
     

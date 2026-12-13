@@ -85,7 +85,13 @@ struct BreadcrumbView: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if model.path.count <= 4 {
+            if model.path.isEmpty {
+                // No device connected — a muted placeholder keeps the pill
+                // from collapsing into an empty, squeezed sliver.
+                Text("No Device")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else if model.path.count <= 4 {
                 ForEach(Array(model.path.enumerated()), id: \.element.id) { index, segment in
                     if index > 0 { chevron }
                     segmentButton(segment, isCurrent: index == model.path.count - 1)

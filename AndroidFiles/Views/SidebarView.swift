@@ -3,6 +3,7 @@ import SwiftUI
 /// Sidebar showing connected devices and their storage volumes.
 struct SidebarView: View {
     @Environment(AppModel.self) private var model
+    @State private var showHelp = false
     
     var body: some View {
         VStack(spacing: 0) {
@@ -53,20 +54,14 @@ struct SidebarView: View {
                     Label("Rescan", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .disabled(model.isScanning || model.connectedDevice != nil)
-                
-                if model.connectedDevice != nil {
-                    Button(role: .destructive, action: { Task { await model.disconnect() } }) {
-                        Label("Disconnect", systemImage: "eject.fill")
-                    }
-                }
             }
             }
             .listStyle(.sidebar)
 
-            // Settings entry pinned to the sidebar's bottom, centered.
+            // Settings + Help, pinned to the sidebar's bottom, centered.
             // Icon-only, using the same Liquid Glass button treatment as
             // the toolbar.
-            HStack {
+            HStack(spacing: 14) {
                 Spacer()
                 SettingsLink {
                     Image(systemName: "gearshape")
@@ -74,10 +69,22 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.glass)
                 .help("Settings (⌘,)")
+                
+                Button {
+                    showHelp = true
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.title3)
+                }
+                .buttonStyle(.glass)
+                .help("Help & Keyboard Shortcuts")
                 Spacer()
             }
             .padding(.top, 10)
             .padding(.bottom, 18)
+        }
+        .sheet(isPresented: $showHelp) {
+            HelpSheet()
         }
         .onAppear {
             model.startMonitoring()
@@ -184,5 +191,109 @@ struct StorageRow: View {
         if fraction > 0.9 { return .red }
         if fraction > 0.75 { return .orange }
         return Color.accentColor
+    }
+}
+
+// MARK: - Help Sheet
+
+/// Help sheet: keyboard shortcuts + a quick guide to every feature.
+/// Opened from the help button at the bottom of the sidebar.
+struct HelpSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header
+            HStack {
+                Label("Help", systemImage: "questionmark.circle")
+                    .font(.title2.bold())
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .help("Close")
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    sectionHeader("Keyboard Shortcuts")
+                    VStack(alignment: .leading, spacing: 8) {
+                        shortcut("⌘ [", "Go back")
+                        shortcut("⌘ ]", "Go forward")
+                        shortcut("⌘ R", "Refresh the current folder")
+                        shortcut("⌘ ⇧ R", "Rescan for devices")
+                        shortcut("⌘ ⇧ N", "New folder")
+                        shortcut("⌘ ,", "Settings")
+                        shortcut("Delete", "Delete the selection (asks first)")
+                        shortcut("↑ ↓ ← →", "Move the selection")
+                        shortcut("⇧ + arrows", "Extend the selection")
+                        shortcut("Return", "Open the selected folder")
+                        shortcut("Esc", "Clear the selection")
+                        shortcut("⌘ + click", "Add or remove one item")
+                        shortcut("⇧ + click", "Select a range")
+                        shortcut("Drag on empty space", "Rubber-band select (grid view)")
+                        shortcut("Double-click", "Open a folder / download a file")
+                    }
+
+                    Divider()
+
+                    sectionHeader("Features")
+                    VStack(alignment: .leading, spacing: 12) {
+                        feature("Connect", "Plug your Android phone in over USB and choose File transfer (MTP) mode on it. It shows up in the sidebar and connects automatically.")
+                        feature("Browse", "Double-click a folder to open it. Use the breadcrumb, the back/forward buttons, or Home to move around.")
+                        feature("Views & sorting", "Switch between grid and list with the toolbar toggle. In list view, click a column header (Name, Date Modified, Size, Kind) to sort; click again to reverse.")
+                        feature("Selecting", "⌘-click to add or remove items, ⇧-click for a range, Shift+arrows to grow the selection, or drag a rubber-band box in grid view.")
+                        feature("Copy to your Mac", "Drag files or folders onto Finder to copy them out. Folders are copied as complete trees, and a multi-selection drags everything selected.")
+                        feature("Upload to your phone", "Drag files from Finder into the app to upload them into the current folder.")
+                        feature("Right-click", "Open, download, rename, or delete any item. Deleting always asks for confirmation.")
+                        feature("Search", "The search field filters the current folder as you type.")
+                        feature("Download location", "Downloaded files are saved to the folder you pick in Settings.")
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(width: 480, height: 560)
+    }
+
+    private func sectionHeader(_ text: String) -> some View {
+        Text(text)
+            .font(.headline)
+            .foregroundStyle(.secondary)
+    }
+
+    private func shortcut(_ keys: String, _ description: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(keys)
+                .font(.system(.callout, design: .rounded).weight(.medium))
+                .foregroundStyle(.primary)
+                .frame(width: 160, alignment: .leading)
+            Text(description)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func feature(_ title: String, _ description: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+            Text(description)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

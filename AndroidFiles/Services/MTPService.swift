@@ -115,6 +115,32 @@ final class MTPService: @unchecked Sendable {
         }
     }
 
+    /// Check whether the device with this id (bus_location) is still attached.
+    /// Pure USB enumeration — it never opens or touches the live handle, so it
+    /// is safe to run periodically while connected. Mirrors `scanDevices`: the
+    /// device counts as present only when the enumeration actually lists it.
+    /// (The status code can't be used as a success signal — the normal
+    /// unplugged case returns LIBMTP_ERROR_NO_DEVICE_ATTACHED, not NONE.)
+    func isDevicePresent(deviceId: String) async -> Bool {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            queue.async {
+                LIBMTP_Init()
+                var rawPtr: MTPRawDevicePtr?
+                var count: Int32 = 0
+                _ = LIBMTP_Detect_Raw_Devices(&rawPtr, &count)
+                var present = false
+                if count > 0, let rawPtr {
+                    for i in 0..<Int(count) where String(rawPtr[i].bus_location) == deviceId {
+                        present = true
+                        break
+                    }
+                    free(rawPtr)
+                }
+                continuation.resume(returning: present)
+            }
+        }
+    }
+
     // MARK: - Connection
 
     /// Connect to a device (matched by the bus_location encoded in `deviceId`) and
