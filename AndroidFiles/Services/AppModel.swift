@@ -67,12 +67,15 @@ final class AppModel {
     /// Search/filter text.
     var searchText: String = ""
     
+    /// Entry awaiting a rename — non-nil presents the rename sheet.
+    var entryToRename: MTPEntry?
+    
     /// Sorted column for list view.
     var sortColumn: SortColumn = .name
     var sortAscending: Bool = true
     
     enum SortColumn: String, CaseIterable {
-        case name, size, date
+        case name, size, date, kind
     }
     
     // MARK: - Transfer State
@@ -310,15 +313,13 @@ final class AppModel {
     
     // MARK: - File Operations
     
-    /// Download a file to the user's Downloads folder.
+    /// Download a file — or an entire folder, recursively — into the user's
+    /// Downloads folder.
     func downloadEntry(_ entry: MTPEntry) async {
-        guard !entry.isDirectory else { return }
-        
         let downloadsFolder = downloadDirectory
-        let destinationPath = downloadsFolder.appendingPathComponent(entry.name).path
         
         // Add unique filename if exists
-        var finalPath = destinationPath
+        var finalPath = downloadsFolder.appendingPathComponent(entry.name).path
         var counter = 1
         while FileManager.default.fileExists(atPath: finalPath) {
             let name = (entry.name as NSString).deletingPathExtension
@@ -334,21 +335,45 @@ final class AppModel {
             direction: .download,
             sourcePath: "mtp://\(entry.id)",
             destinationPath: finalPath,
-            totalBytes: entry.size
+            totalBytes: entry.isDirectory ? 0 : entry.size
         )
         
         addTransfer(transfer)
         
         do {
-            try await mtp.downloadFile(fileId: entry.id, to: finalPath) { [weak self] sent, total in
-                Task { @MainActor [weak self] in
-                    self?.updateTransferProgress(transfer.id, sent: sent, total: total)
+            if entry.isDirectory {
+                // Folders: measure the tree first so the transfer panel shows
+                // real progress, then download everything recursively.
+                let total = try await mtp.measureFolder(folderId: entry.id, storageId: entry.storageId)
+                setTransferTotal(transfer.id, total)
+                try await mtp.downloadFolder(
+                    folderId: entry.id,
+                    storageId: entry.storageId,
+                    to: finalPath
+                ) { [weak self] sent in
+                    Task { @MainActor [weak self] in
+                        self?.updateTransferProgress(transfer.id, sent: sent, total: total)
+                    }
+                }
+            } else {
+                try await mtp.downloadFile(fileId: entry.id, to: finalPath) { [weak self] sent, total in
+                    Task { @MainActor [weak self] in
+                        self?.updateTransferProgress(transfer.id, sent: sent, total: total)
+                    }
                 }
             }
             updateTransferState(transfer.id, .completed)
         } catch {
             updateTransferState(transfer.id, .failed(error.localizedDescription))
             lastError = error.localizedDescription
+        }
+    }
+    
+    /// Set a transfer's total byte count after the fact — folder downloads
+    /// learn their size from a measurement pass.
+    private func setTransferTotal(_ id: UUID, _ total: UInt64) {
+        if let index = transfers.firstIndex(where: { $0.id == id }) {
+            transfers[index].totalBytes = total
         }
     }
     
@@ -540,13 +565,17 @@ final class AppModel {
                 let dateA = a.modificationDate ?? .distantPast
                 let dateB = b.modificationDate ?? .distantPast
                 return sortAscending ? dateA < dateB : dateA > dateB
+            case .kind:
+                return a.kindDescription.localizedCaseInsensitiveCompare(b.kindDescription)
+                    == (sortAscending ? .orderedAscending : .orderedDescending)
             }
         }
         
         return result
     }
     
-    /// Toggle sort column.
+    /// Toggle sort column and immediately re-apply the ordering to the
+    /// current listing (the header bar calls this on every click).
     func toggleSort(_ column: SortColumn) {
         if sortColumn == column {
             sortAscending.toggle()
@@ -554,5 +583,6 @@ final class AppModel {
             sortColumn = column
             sortAscending = true
         }
+        applySearchFilter()
     }
 }

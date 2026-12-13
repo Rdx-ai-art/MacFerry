@@ -16,7 +16,6 @@ struct ContentView: View {
         } detail: {
             FileBrowserView()
         }
-        .navigationTitle(model.connectedDevice?.friendlyName ?? "AndroidFiles")
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button(action: { Task { await model.goBack() } }) {
@@ -78,26 +77,51 @@ struct ContentView: View {
 
 // MARK: - Breadcrumb
 
+/// Toolbar breadcrumb. Finder-style: the full path when it is short,
+/// otherwise the first segment, an ellipsis, and the deepest two. Sizes to
+/// its content (never clips) and stays on one line.
 struct BreadcrumbView: View {
     @Environment(AppModel.self) private var model
-    
+
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Array(model.path.enumerated()), id: \.element.id) { index, segment in
-                if index > 0 {
-                    Image(systemName: "chevron.right")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+        HStack(spacing: 4) {
+            if model.path.count <= 4 {
+                ForEach(Array(model.path.enumerated()), id: \.element.id) { index, segment in
+                    if index > 0 { chevron }
+                    segmentButton(segment, isCurrent: index == model.path.count - 1)
                 }
-                
-                Button(segment.name) {
-                    Task { await model.navigateToSegment(segment) }
+            } else {
+                segmentButton(model.path[0], isCurrent: false)
+                chevron
+                Text("⋯")
+                    .font(.subheadline)
+                    .foregroundStyle(.tertiary)
+                ForEach(Array(model.path.suffix(2).enumerated()), id: \.element.id) { offset, segment in
+                    chevron
+                    segmentButton(segment, isCurrent: offset == 1)
                 }
-                .buttonStyle(.plain)
-                .font(index == model.path.count - 1 ? .headline : .subheadline)
-                .foregroundStyle(index == model.path.count - 1 ? .primary : .secondary)
             }
         }
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
+    }
+
+    private func segmentButton(_ segment: PathSegment, isCurrent: Bool) -> some View {
+        Button(segment.name) {
+            Task { await model.navigateToSegment(segment) }
+        }
+        .buttonStyle(.plain)
+        .font(isCurrent ? .headline : .subheadline)
+        .foregroundStyle(isCurrent ? .primary : .secondary)
+        .lineLimit(1)
     }
 }
 

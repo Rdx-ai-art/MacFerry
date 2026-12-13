@@ -138,7 +138,16 @@ final class MTPFilePromiseDelegate: NSObject, NSFilePromiseProviderDelegate, @un
         let entry = self.entry
         Task {
             do {
-                try await MTPService.shared.downloadFile(fileId: entry.id, to: url.path) { _, _ in }
+                if entry.isDirectory {
+                    // Folder drag: recreate the whole tree at the drop URL.
+                    try await MTPService.shared.downloadFolder(
+                        folderId: entry.id,
+                        storageId: entry.storageId,
+                        to: url.path
+                    ) { _ in }
+                } else {
+                    try await MTPService.shared.downloadFile(fileId: entry.id, to: url.path) { _, _ in }
+                }
                 isDone = true
                 completion.call(nil)
             } catch {
@@ -353,7 +362,7 @@ final class FileDragController: NSObject, NSDraggingSource {
                 }
                 return false
             }
-            guard let entry = pressEntry, !entry.isDirectory, let start = pressPoint else { return false }
+            guard let entry = pressEntry, let start = pressPoint else { return false }
             let now = NSEvent.mouseLocation
             let dx = now.x - start.x
             let dy = now.y - start.y
@@ -392,10 +401,10 @@ final class FileDragController: NSObject, NSDraggingSource {
         // multi-selection (Finder behavior); otherwise just the pressed file.
         var draggedEntries: [MTPEntry] = [entry]
         if let model = appModel, model.selection.contains(entry.id), model.selection.count > 1 {
-            let selectedFiles = model.currentEntries.filter {
-                model.selection.contains($0.id) && !$0.isDirectory
-            }
-            if !selectedFiles.isEmpty { draggedEntries = selectedFiles }
+            // Files AND folders — a multi-selection drag copies everything
+            // selected (folders arrive as fully populated directory trees).
+            let selected = model.currentEntries.filter { model.selection.contains($0.id) }
+            if !selected.isEmpty { draggedEntries = selected }
         }
 
         // Convert the event's window-base position into content-view
@@ -426,8 +435,13 @@ final class FileDragController: NSObject, NSDraggingSource {
         for dragged in draggedEntries {
             let delegate = MTPFilePromiseDelegate(entry: dragged)
             activeDelegates.append(delegate)
-            let fileExtension = (dragged.name as NSString).pathExtension
-            let contentType = UTType(filenameExtension: fileExtension) ?? .data
+            let contentType: UTType
+            if dragged.isDirectory {
+                contentType = .folder
+            } else {
+                let fileExtension = (dragged.name as NSString).pathExtension
+                contentType = UTType(filenameExtension: fileExtension) ?? .data
+            }
             let provider = NSFilePromiseProvider(fileType: contentType.identifier, delegate: delegate)
             let item = NSDraggingItem(pasteboardWriter: provider)
             let icon = NSWorkspace.shared.icon(for: contentType)
@@ -469,9 +483,12 @@ struct FileBrowserView: View {
         @Bindable var model = model
         
         VStack(spacing: 0) {
-            // Search bar
-            HStack {
+            // Search bar — a compact field aligned with the list's left
+            // edge (same 10 pt inset as the rows and the column header),
+            // not a full-bleed material band.
+            HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                 TextField("Search files…", text: $model.searchText)
                     .textFieldStyle(.plain)
@@ -488,10 +505,15 @@ struct FileBrowserView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(8)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
-            .padding(.horizontal)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(
+                Color.primary.opacity(0.07),
+                in: RoundedRectangle(cornerRadius: 7)
+            )
+            .padding(.horizontal, 10)
             .padding(.top, 8)
+            .padding(.bottom, 6)
             
             // Content area
             Group {
@@ -549,6 +571,12 @@ struct FileBrowserView: View {
             Button("OK", role: .cancel) { model.dismissError() }
         } message: {
             Text(model.lastError ?? "")
+        }
+        // Rename sheet — opened from the context menus of both views.
+        .sheet(item: $model.entryToRename) { entry in
+            RenameSheet(entry: entry) { newName in
+                Task { await model.renameEntry(entry, to: newName) }
+            }
         }
         .onAppear {
             let controller = dragController
@@ -986,21 +1014,55 @@ struct FileGridView: View {
         Task { await model.openFolder(entry) }
     }
 
+    /// Right-clicking a member of a multi-selection acts on the whole
+    /// selection (Finder behavior); otherwise on this entry alone.
+    private func contextMenuTargets(for entry: MTPEntry) -> [MTPEntry] {
+        if model.selection.contains(entry.id), model.selection.count > 1 {
+            return model.currentEntries.filter { model.selection.contains($0.id) }
+        }
+        return [entry]
+    }
+
     @ViewBuilder
     private func entryContextMenu(_ entry: MTPEntry) -> some View {
-        if entry.isDirectory {
+        if contextMenuTargets(for: entry).count > 1 {
+            Button("Download \(contextMenuTargets(for: entry).count) items") {
+                let targets = contextMenuTargets(for: entry)
+                Task {
+                    for item in targets { await model.downloadEntry(item) }
+                }
+            }
+            Divider()
+            Button("Open Downloads Folder") {
+                NSWorkspace.shared.open(model.downloadDirectory)
+            }
+            Divider()
+            Button("Delete", role: .destructive) {
+                model.requestDelete(contextMenuTargets(for: entry))
+            }
+        } else if entry.isDirectory {
             Button("Open") { Task { await model.openFolder(entry) } }
+            Button("Download") { Task { await model.downloadEntry(entry) } }
+            Button("Rename…") { model.entryToRename = entry }
+            Divider()
+            Button("Open Downloads Folder") {
+                NSWorkspace.shared.open(model.downloadDirectory)
+            }
+            Divider()
+            Button("Delete", role: .destructive) {
+                model.requestDelete([entry])
+            }
         } else {
             Button("Download") { Task { await model.downloadEntry(entry) } }
-        }
-        Divider()
-        Button("Open Downloads Folder") {
-            NSWorkspace.shared.open(model.downloadDirectory)
-        }
-        Divider()
-        Button("Delete", role: .destructive) {
-            model.selection = [entry.id]
-            model.requestDelete([entry])
+            Button("Rename…") { model.entryToRename = entry }
+            Divider()
+            Button("Open Downloads Folder") {
+                NSWorkspace.shared.open(model.downloadDirectory)
+            }
+            Divider()
+            Button("Delete", role: .destructive) {
+                model.requestDelete([entry])
+            }
         }
     }
 }
@@ -1070,16 +1132,19 @@ struct FileListView: View {
     @State private var selectionCursor: MTPEntry.ID?
 
     var body: some View {
-        List(selection: Binding(
-            get: { model.selection },
-            set: { model.selection = $0 }
-        )) {
-            ForEach(entries) { entry in
-                row(for: entry)
-                    .tag(entry.id)
+        VStack(spacing: 0) {
+            // Finder-style sortable column header, fixed above the list.
+            ListSortHeader()
+            List(selection: Binding(
+                get: { model.selection },
+                set: { model.selection = $0 }
+            )) {
+                ForEach(entries) { entry in
+                    row(for: entry)
+                        .tag(entry.id)
+                }
             }
-        }
-        .focusable()
+            .focusable()
         .focused($isListFocused)
         .onChange(of: model.selection) { _, newSel in
             // A plain click selects one row — rebase the Shift range on it;
@@ -1103,21 +1168,41 @@ struct FileListView: View {
         .onKeyPress { press in
             handleKeyPress(press)
         }
-        .contextMenu(forSelectionType: MTPEntry.ID.self) { ids in
-            if let id = ids.first, let entry = entries.first(where: { $0.id == id }) {
-                if entry.isDirectory {
-                    Button("Open") { Task { await model.openFolder(entry) } }
-                } else {
+            .contextMenu(forSelectionType: MTPEntry.ID.self) { ids in
+                if ids.count > 1 {
+                    Button("Download \(ids.count) items") {
+                        Task {
+                            for id in ids {
+                                if let item = entries.first(where: { $0.id == id }) {
+                                    await model.downloadEntry(item)
+                                }
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Open Downloads Folder") {
+                        NSWorkspace.shared.open(model.downloadDirectory)
+                }
+                    Divider()
+                    Button("Delete", role: .destructive) {
+                        model.selection = ids
+                        model.requestDelete(entries.filter { ids.contains($0.id) })
+                    }
+                } else if let id = ids.first, let entry = entries.first(where: { $0.id == id }) {
+                    if entry.isDirectory {
+                        Button("Open") { Task { await model.openFolder(entry) } }
+                    }
                     Button("Download") { Task { await model.downloadEntry(entry) } }
-                }
-                Divider()
-                Button("Open Downloads Folder") {
-                    NSWorkspace.shared.open(model.downloadDirectory)
-                }
-                Divider()
-                Button("Delete", role: .destructive) {
-                    model.selection = ids
-                    model.requestDelete(entries.filter { ids.contains($0.id) })
+                    Button("Rename…") { model.entryToRename = entry }
+                    Divider()
+                    Button("Open Downloads Folder") {
+                        NSWorkspace.shared.open(model.downloadDirectory)
+                    }
+                    Divider()
+                    Button("Delete", role: .destructive) {
+                        model.selection = ids
+                        model.requestDelete(entries.filter { ids.contains($0.id) })
+                    }
                 }
             }
         }
@@ -1128,6 +1213,7 @@ struct FileListView: View {
     private func row(for entry: MTPEntry) -> some View {
         FileListRow(entry: entry)
             .contentShape(Rectangle())
+            .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
             .onTapGesture(count: 2) {
                 openEntry(entry)
             }
@@ -1253,26 +1339,86 @@ struct FileListView: View {
     }
 }
 
-/// A single row in the list view: icon + name on the left, size + date on the right.
+/// List-view column geometry — shared by the sort header and the rows so
+/// the columns line up exactly.
+private let listColumnDateWidth: CGFloat = 155
+private let listColumnSizeWidth: CGFloat = 70
+private let listColumnKindWidth: CGFloat = 90
+private let listColumnIconIndent: CGFloat = 26 // icon (20) + gap (6)
+
+/// A single row in the list view: icon + name, then date, size and kind —
+/// the same column geometry as ListSortHeader.
 struct FileListRow: View {
     let entry: MTPEntry
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 0) {
             Image(systemName: entry.iconName)
                 .foregroundStyle(entry.iconColor)
                 .frame(width: 20)
             Text(entry.name)
                 .lineLimit(1)
-            Spacer(minLength: 8)
-            Text(entry.sizeFormatted)
-                .foregroundStyle(.secondary)
-                .frame(width: 70, alignment: .trailing)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 6)
             Text(entry.dateFormatted)
                 .foregroundStyle(.secondary)
-                .frame(width: 130, alignment: .trailing)
+                .lineLimit(1)
+                .frame(width: listColumnDateWidth, alignment: .leading)
+            Text(entry.sizeFormatted)
+                .foregroundStyle(.secondary)
+                .frame(width: listColumnSizeWidth, alignment: .trailing)
+            Text(entry.kindDescription)
+                .foregroundStyle(.secondary)
+                .frame(width: listColumnKindWidth, alignment: .leading)
+                .padding(.leading, 10)
         }
         .padding(.vertical, 3)
+    }
+}
+
+/// Finder-style sortable column header for the list view: click a column
+/// title to sort by it, click again to flip the direction. The active
+/// column shows a caret.
+private struct ListSortHeader: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sortButton("Name", column: .name)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, listColumnIconIndent)
+            sortButton("Date Modified", column: .date)
+                .frame(width: listColumnDateWidth, alignment: .leading)
+            sortButton("Size", column: .size)
+                .frame(width: listColumnSizeWidth, alignment: .trailing)
+            sortButton("Kind", column: .kind)
+                .frame(width: listColumnKindWidth, alignment: .leading)
+                .padding(.leading, 10)
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color.primary.opacity(0.05))
+        .overlay(Divider(), alignment: .bottom)
+    }
+
+    private func sortButton(_ title: String, column: AppModel.SortColumn) -> some View {
+        Button {
+            model.toggleSort(column)
+        } label: {
+            HStack(spacing: 3) {
+                Text(title)
+                    .foregroundStyle(model.sortColumn == column ? .primary : .secondary)
+                if model.sortColumn == column {
+                    Image(systemName: model.sortAscending ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Sort by \(title)")
     }
 }
 
@@ -1328,5 +1474,60 @@ struct DropOverlayView: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Rename Sheet
+
+/// Sheet for renaming a file or folder (opened from the context menus of
+/// both views). Pre-filled with the current name; empty or unchanged names
+/// are rejected. MTP failures surface through the global error alert.
+struct RenameSheet: View {
+    let entry: MTPEntry
+    let onRename: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String = ""
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(entry.isDirectory ? "Rename Folder" : "Rename File")
+                .font(.headline)
+
+            TextField("Name", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 250)
+                .focused($fieldFocused)
+                .onSubmit(commit)
+
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+
+                Button("Rename") { commit() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(trimmedName.isEmpty || trimmedName == entry.name)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 300)
+        .onAppear {
+            name = entry.name
+            DispatchQueue.main.async { fieldFocused = true }
+        }
+    }
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func commit() {
+        let finalName = trimmedName
+        guard !finalName.isEmpty, finalName != entry.name else {
+            dismiss()
+            return
+        }
+        onRename(finalName)
+        dismiss()
     }
 }

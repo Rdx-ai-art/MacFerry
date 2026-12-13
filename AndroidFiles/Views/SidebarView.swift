@@ -5,14 +5,15 @@ struct SidebarView: View {
     @Environment(AppModel.self) private var model
     
     var body: some View {
-        List(selection: Binding(
-            get: { model.selectedStorageId },
-            set: { newValue in
-                if let storageId = newValue as? UInt32 {
-                    Task { await model.selectStorage(storageId) }
+        VStack(spacing: 0) {
+            List(selection: Binding(
+                get: { model.selectedStorageId },
+                set: { newValue in
+                    if let storageId = newValue as? UInt32 {
+                        Task { await model.selectStorage(storageId) }
+                    }
                 }
-            }
-        )) {
+            )) {
             Section("Devices") {
                 if let device = model.connectedDevice {
                     ConnectedDeviceRow(device: device)
@@ -59,8 +60,25 @@ struct SidebarView: View {
                     }
                 }
             }
+            }
+            .listStyle(.sidebar)
+
+            // Settings entry pinned to the sidebar's bottom, centered.
+            // Icon-only, using the same Liquid Glass button treatment as
+            // the toolbar.
+            HStack {
+                Spacer()
+                SettingsLink {
+                    Image(systemName: "gearshape")
+                        .font(.title3)
+                }
+                .buttonStyle(.glass)
+                .help("Settings (⌘,)")
+                Spacer()
+            }
+            .padding(.top, 10)
+            .padding(.bottom, 18)
         }
-        .listStyle(.sidebar)
         .onAppear {
             model.startMonitoring()
         }

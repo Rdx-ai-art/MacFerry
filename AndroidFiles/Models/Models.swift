@@ -72,6 +72,41 @@ struct MTPEntry: Identifiable, Hashable, Sendable {
         return date.formatted(.dateTime.month().day().year().hour().minute())
     }
     
+    /// Finder-style kind description — used by the list view's Kind column
+    /// and by kind sorting.
+    var kindDescription: String {
+        if isDirectory { return "Folder" }
+        let ext = (name as NSString).pathExtension.lowercased()
+        switch ext {
+        case "jpg", "jpeg": return "JPEG image"
+        case "png": return "PNG image"
+        case "gif": return "GIF image"
+        case "heic", "heif": return "HEIF image"
+        case "webp": return "WEBP image"
+        case "bmp", "tiff": return "Image"
+        case "mp4": return "MPEG-4 video"
+        case "mov": return "Movie"
+        case "mkv": return "Matroska video"
+        case "avi", "wmv", "flv", "webm", "3gp": return "Video"
+        case "mp3": return "MP3 audio"
+        case "wav": return "WAV audio"
+        case "flac": return "FLAC audio"
+        case "aac": return "AAC audio"
+        case "m4a": return "MPEG-4 audio"
+        case "ogg", "opus", "wma": return "Audio"
+        case "pdf": return "PDF document"
+        case "txt", "rtf": return "Text"
+        case "doc", "docx", "pages": return "Word document"
+        case "xls", "xlsx", "csv", "numbers": return "Spreadsheet"
+        case "ppt", "pptx", "key": return "Presentation"
+        case "zip", "rar", "7z", "tar", "gz", "bz2": return "Archive"
+        case "apk": return "Android package"
+        case "json", "xml", "html", "css", "js", "swift", "py", "java": return "Source code"
+        default:
+            return ext.isEmpty ? "File" : "\(ext.uppercased())"
+        }
+    }
+    
     var iconName: String {
         if isDirectory { return "folder.fill" }
         let ext = (name as NSString).pathExtension.lowercased()
@@ -147,7 +182,9 @@ struct TransferItem: Identifiable, Sendable {
     let direction: TransferDirection
     let sourcePath: String
     let destinationPath: String
-    let totalBytes: UInt64
+    /// var, not let: folder downloads learn their total from a measurement
+    /// pass that completes after the item is queued.
+    var totalBytes: UInt64
     
     var transferredBytes: UInt64 = 0
     var state: TransferState = .queued

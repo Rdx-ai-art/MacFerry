@@ -308,6 +308,52 @@ final class MTPService: @unchecked Sendable {
         }
     }
 
+    /// Sum the sizes of every file inside a folder (recursively) — used to
+    /// give folder downloads real progress in the transfer panel.
+    func measureFolder(folderId: UInt32, storageId: UInt32) async throws -> UInt64 {
+        var total: UInt64 = 0
+        let children = try await listFiles(parentId: folderId, storageId: storageId)
+        for child in children {
+            if child.isDirectory {
+                total += try await measureFolder(folderId: child.id, storageId: storageId)
+            } else {
+                total += child.size
+            }
+        }
+        return total
+    }
+
+    /// Recursively download a folder and everything inside it into a local
+    /// directory (created if missing). Reports cumulative bytes downloaded
+    /// after each item; returns the total.
+    @discardableResult
+    func downloadFolder(
+        folderId: UInt32,
+        storageId: UInt32,
+        to localDir: String,
+        onProgress: @escaping @Sendable (UInt64) -> Void
+    ) async throws -> UInt64 {
+        try FileManager.default.createDirectory(atPath: localDir, withIntermediateDirectories: true)
+        let children = try await listFiles(parentId: folderId, storageId: storageId)
+        var total: UInt64 = 0
+        for child in children {
+            let target = URL(fileURLWithPath: localDir).appendingPathComponent(child.name).path
+            if child.isDirectory {
+                total += try await downloadFolder(
+                    folderId: child.id,
+                    storageId: storageId,
+                    to: target,
+                    onProgress: onProgress
+                )
+            } else {
+                try await downloadFile(fileId: child.id, to: target) { _, _ in }
+                total += child.size
+            }
+            onProgress(total)
+        }
+        return total
+    }
+
     /// Upload a file from a local path into a device folder.
     func uploadFile(
         from localPath: String,
