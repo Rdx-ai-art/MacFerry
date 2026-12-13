@@ -50,10 +50,27 @@ struct AndroidFilesApp: App {
             // Edit menu additions
             CommandGroup(after: .pasteboard) {
                 Button("Delete Selected") {
-                    Task { await model.deleteSelected() }
+                    model.requestDeleteSelected()
                 }
                 .keyboardShortcut(.delete, modifiers: [])
-                .disabled(model.selection.isEmpty)
+                // Disabled while the confirmation is up so the Delete key
+                // belongs to the dialog's own Delete button (no re-queue race).
+                .disabled(model.selection.isEmpty || !model.pendingDeletion.isEmpty)
+            }
+
+            // Go menu — navigation with the Finder-standard shortcuts.
+            CommandMenu("Go") {
+                Button("Back") {
+                    Task { await model.goBack() }
+                }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(model.navigationHistory.isEmpty)
+
+                Button("Forward") {
+                    Task { await model.goForward() }
+                }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(model.forwardHistory.isEmpty)
             }
         }
         

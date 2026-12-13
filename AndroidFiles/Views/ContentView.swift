@@ -23,15 +23,13 @@ struct ContentView: View {
                     Label("Back", systemImage: "chevron.left")
                 }
                 .disabled(model.navigationHistory.isEmpty)
-                .help("Go back")
-                .keyboardShortcut("[", modifiers: .command)
+                .help("Go back (⌘[)")
                 
                 Button(action: { Task { await model.goForward() } }) {
                     Label("Forward", systemImage: "chevron.right")
                 }
                 .disabled(model.forwardHistory.isEmpty)
-                .help("Go forward")
-                .keyboardShortcut("]", modifiers: .command)
+                .help("Go forward (⌘])")
                 
                 Button(action: { Task { await model.goHome() } }) {
                     Label("Home", systemImage: "house")
@@ -52,6 +50,7 @@ struct ContentView: View {
                     Image(systemName: model.viewMode == .grid ? "list.bullet" : "square.grid.2x2")
                 }
                 .help(model.viewMode == .grid ? "Show items as list" : "Show items as grid")
+                .accessibilityLabel(model.viewMode == .grid ? "Switch to list view" : "Switch to grid view")
                 
                 Button(action: { showNewFolderSheet = true }) {
                     Label("New Folder", systemImage: "folder.badge.plus")

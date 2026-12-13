@@ -26,8 +26,11 @@ final class AppModel {
     /// Currently selected storage ID.
     private(set) var selectedStorageId: UInt32 = 0
     
-    /// Files/folders in the current directory.
+    /// Files/folders in the current directory (filtered + sorted for display).
     private(set) var currentEntries: [MTPEntry] = []
+    
+    /// Raw (unfiltered) entries from the device, kept so the search field can re-filter live.
+    private var allEntries: [MTPEntry] = []
     
     /// Navigation breadcrumb path.
     private(set) var path: [PathSegment] = []
@@ -195,8 +198,10 @@ final class AppModel {
         await mtp.disconnect()
         connectedDevice = nil
         currentEntries = []
+        allEntries = []
         path = []
         selection = []
+        pendingDeletion = []
         discoveredDevices = []
     }
     
@@ -222,6 +227,7 @@ final class AppModel {
                 parentId: currentFolderId,
                 storageId: selectedStorageId
             )
+            allEntries = entries
             currentEntries = filterAndSort(entries)
             isLoadingFiles = false
         } catch {
@@ -396,22 +402,54 @@ final class AppModel {
         _ = device // suppress unused warning
     }
     
-    /// Delete selected entries.
-    func deleteSelected() async {
-        guard let device = connectedDevice else { return }
-        
-        let toDelete = currentEntries.filter { selection.contains($0.id) }
-        
-        for entry in toDelete {
+    // MARK: Deletion (always behind a confirmation)
+
+    /// Entries queued for deletion, awaiting the user's confirmation.
+    /// Non-empty makes the confirmation dialog appear.
+    private(set) var pendingDeletion: [MTPEntry] = []
+
+    /// Queue entries for deletion behind a confirmation dialog.
+    func requestDelete(_ entries: [MTPEntry]) {
+        guard connectedDevice != nil, !entries.isEmpty else { return }
+        pendingDeletion = entries
+    }
+
+    /// Queue the current selection for deletion behind a confirmation dialog.
+    func requestDeleteSelected() {
+        requestDelete(allEntries.filter { selection.contains($0.id) })
+    }
+
+    /// Clear the surfaced error (the error alert's dismiss action).
+    func dismissError() {
+        lastError = nil
+    }
+
+    /// Synchronously dequeue the pending entries — this closes the
+    /// confirmation dialog immediately; the async work then proceeds on the
+    /// captured list.
+    func dequeueDeletion() -> [MTPEntry] {
+        let entries = pendingDeletion
+        pendingDeletion = []
+        return entries
+    }
+
+    /// Delete the dequeued entries from the device.
+    func performDeletion(_ entries: [MTPEntry]) async {
+        guard connectedDevice != nil, !entries.isEmpty else { return }
+        for entry in entries {
             do {
                 try await mtp.deleteObject(objectId: entry.id)
             } catch {
                 lastError = error.localizedDescription
             }
         }
-        
         selection = []
         await loadFiles()
+    }
+
+    /// User dismissed the confirmation — forget the queued entries.
+    func cancelDeletion() {
+        pendingDeletion = []
     }
     
     /// Create a new folder in the current directory.
@@ -473,6 +511,12 @@ final class AppModel {
     }
     
     // MARK: - Filtering & Sorting
+    
+    /// Re-apply search + sort to the raw entries. Called when the search text changes
+    /// so typing in the search field filters the list live.
+    func applySearchFilter() {
+        currentEntries = filterAndSort(allEntries)
+    }
     
     private func filterAndSort(_ entries: [MTPEntry]) -> [MTPEntry] {
         var result = entries
