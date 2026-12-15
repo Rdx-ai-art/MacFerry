@@ -41,7 +41,12 @@ targets:
         OTHER_LDFLAGS:
           - $(inherited)
           - -lmtp
-          - -lusb-1.0
+          # Static libusb archive (not -lusb-1.0, which would pick the dylib
+          # and hard-code an /opt/homebrew runtime path). Statically linking
+          # makes the binary self-contained so it runs on Macs without
+          # Homebrew. Must stay AFTER -lmtp so libmtp's undefined libusb
+          # symbols resolve against it.
+          - /opt/homebrew/opt/libusb/lib/libusb-1.0.a
           - -framework
           - IOKit
           - -framework

@@ -61,6 +61,9 @@ final class AppModel {
     /// Whether files are loading.
     private(set) var isLoadingFiles = false
     
+    /// Guards against overlapping post-cancel connection recoveries.
+    private var isRecoveringConnection = false
+    
     /// View mode (grid or list).
     var viewMode: ViewMode = .grid
     
@@ -391,14 +394,56 @@ final class AppModel {
                 try await mtp.downloadFolder(
                     folderId: entry.id,
                     storageId: entry.storageId,
-                    to: finalPath
+                    to: finalPath,
+                    transferId: transfer.id
                 ) { [weak self] sent in
                     Task { @MainActor [weak self] in
                         self?.updateTransferProgress(transfer.id, sent: sent, total: total)
                     }
                 }
             } else {
-                try await mtp.downloadFile(fileId: entry.id, to: finalPath) { [weak self] sent, total in
+                try await mtp.downloadFile(fileId: entry.id, to: finalPath, transferId: transfer.id) { [weak self] sent, total in
+                    Task { @MainActor [weak self] in
+                        self?.updateTransferProgress(transfer.id, sent: sent, total: total)
+                    }
+                }
+            }
+            updateTransferState(transfer.id, .completed)
+        } catch {
+            reportTransferFailure(transfer.id, error)
+        }
+    }
+    
+    /// Export a file or folder to a local URL — the drag-to-Finder path.
+    /// Tracked in the transfer panel exactly like a download so drops show
+    /// progress. Rethrows on failure so the file-promise delegate can report
+    /// the failed drop back to Finder.
+    func exportEntry(_ entry: MTPEntry, to url: URL) async throws {
+        let transfer = TransferItem(
+            id: UUID(),
+            name: entry.name,
+            direction: .download,
+            sourcePath: "mtp://\(entry.id)",
+            destinationPath: url.path,
+            totalBytes: entry.isDirectory ? 0 : entry.size
+        )
+        addTransfer(transfer)
+        do {
+            if entry.isDirectory {
+                let total = try await mtp.measureFolder(folderId: entry.id, storageId: entry.storageId)
+                setTransferTotal(transfer.id, total)
+                try await mtp.downloadFolder(
+                    folderId: entry.id,
+                    storageId: entry.storageId,
+                    to: url.path,
+                    transferId: transfer.id
+                ) { [weak self] sent in
+                    Task { @MainActor [weak self] in
+                        self?.updateTransferProgress(transfer.id, sent: sent, total: total)
+                    }
+                }
+            } else {
+                try await mtp.downloadFile(fileId: entry.id, to: url.path, transferId: transfer.id) { [weak self] sent, total in
                     Task { @MainActor [weak self] in
                         self?.updateTransferProgress(transfer.id, sent: sent, total: total)
                     }
@@ -407,7 +452,7 @@ final class AppModel {
             updateTransferState(transfer.id, .completed)
         } catch {
             updateTransferState(transfer.id, .failed(error.localizedDescription))
-            lastError = error.localizedDescription
+            throw error
         }
     }
     
@@ -416,6 +461,38 @@ final class AppModel {
     private func setTransferTotal(_ id: UUID, _ total: UInt64) {
         if let index = transfers.firstIndex(where: { $0.id == id }) {
             transfers[index].totalBytes = total
+        }
+    }
+    
+    /// Record a transfer failure — but a user-initiated cancellation is not
+    /// an error: no alert, and the state stays .cancelled. An aborted transfer
+    /// can also wedge the device session, so rebuild the connection afterwards.
+    private func reportTransferFailure(_ id: UUID, _ error: Error) {
+        if transfers.first(where: { $0.id == id })?.state == .cancelled {
+            Task { await recoverAfterCancel() }
+            return
+        }
+        updateTransferState(id, .failed(error.localizedDescription))
+        lastError = error.localizedDescription
+    }
+    
+    /// Re-establish the MTP session after a cancelled transfer and refresh the
+    /// current folder. An aborted (cancelled) transfer can leave the device
+    /// session wedged, so the next listing would otherwise hang on a corrupted
+    /// handle — a "Loading…" that never ends, then an empty folder. Releasing
+    /// and re-opening the raw device clears the bad state.
+    private func recoverAfterCancel() async {
+        guard !isRecoveringConnection, let device = connectedDevice else { return }
+        isRecoveringConnection = true
+        defer { isRecoveringConnection = false }
+        await mtp.disconnect()
+        do {
+            let reconnected = try await mtp.connect(deviceId: device.id)
+            connectedDevice = reconnected
+            await loadFiles()
+        } catch {
+            // Device no longer reachable — fall back to the no-device state.
+            await handleDeviceGone()
         }
     }
     
@@ -442,6 +519,7 @@ final class AppModel {
                 direction: .upload,
                 sourcePath: filePath,
                 destinationPath: "mtp://\(currentFolderId)/\(fileName)",
+                destinationDisplay: path.map(\.name).joined(separator: " / "),
                 totalBytes: fileSize
             )
             
@@ -451,7 +529,8 @@ final class AppModel {
                 try await mtp.uploadFile(
                     from: filePath,
                     toParentId: currentFolderId,
-                    storageId: selectedStorageId
+                    storageId: selectedStorageId,
+                    transferId: transfer.id
                 ) { [weak self] sent, total in
                     Task { @MainActor [weak self] in
                         self?.updateTransferProgress(transfer.id, sent: sent, total: total)
@@ -459,8 +538,7 @@ final class AppModel {
                 }
                 updateTransferState(transfer.id, .completed)
             } catch {
-                updateTransferState(transfer.id, .failed(error.localizedDescription))
-                lastError = error.localizedDescription
+                reportTransferFailure(transfer.id, error)
             }
         }
         
@@ -557,7 +635,8 @@ final class AppModel {
     private func updateTransferProgress(_ id: UUID, sent: UInt64, total: UInt64) {
         guard let index = transfers.firstIndex(where: { $0.id == id }) else { return }
         transfers[index].transferredBytes = sent
-        if transfers[index].state != .transferring {
+        // queued → transferring only; never resurrect a cancelled/finished item.
+        if transfers[index].state == .queued {
             transfers[index].state = .transferring
             transfers[index].startTime = Date()
         }
@@ -565,6 +644,8 @@ final class AppModel {
     
     private func updateTransferState(_ id: UUID, _ state: TransferState) {
         guard let index = transfers.firstIndex(where: { $0.id == id }) else { return }
+        // A user-initiated cancellation wins over a late failure/completion.
+        if transfers[index].state == .cancelled { return }
         transfers[index].state = state
         if state == .completed || state == .failed("") || state == .cancelled {
             transfers[index].endTime = Date()

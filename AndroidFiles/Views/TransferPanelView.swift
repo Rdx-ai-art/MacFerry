@@ -16,11 +16,13 @@ struct TransferPanelView: View {
                 
                 Spacer()
                 
-                Text("Save to: \(model.downloadDirectory.path)")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                if let hint = destinationHint {
+                    Text(hint)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 
                 Text("\(activeCount) active")
                     .font(.caption)
@@ -38,13 +40,21 @@ struct TransferPanelView: View {
             
             // Transfer list
             ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(model.transfers.reversed()) { transfer in
-                        TransferRow(transfer: transfer)
+                if model.transfers.isEmpty {
+                    Text("No transfers yet")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                } else {
+                    LazyVStack(spacing: 6) {
+                        ForEach(model.transfers.reversed()) { transfer in
+                            TransferRow(transfer: transfer)
+                        }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
             }
             .frame(maxHeight: 180)
         }
@@ -53,6 +63,23 @@ struct TransferPanelView: View {
     
     private var activeCount: Int {
         model.transfers.filter { $0.state == .transferring || $0.state == .queued }.count
+    }
+    
+    /// Where the current transfer is headed — downloads save to the local
+    /// folder, uploads go to a device folder. Based on the active transfer,
+    /// falling back to the most recent one.
+    private var destinationHint: String? {
+        let active = model.transfers.first(where: { $0.state == .transferring || $0.state == .queued })
+        guard let t = active ?? model.transfers.last else { return nil }
+        if t.direction == .upload {
+            let dest = t.destinationDisplay.isEmpty ? "device folder" : t.destinationDisplay
+            return "To: \(dest)"
+        } else {
+            // Downloads save to the configured folder; drag-to-Finder exports
+            // save to the drop location — either way, show this item's folder.
+            let dir = (t.destinationPath as NSString).deletingLastPathComponent
+            return "Save to: \(dir)"
+        }
     }
 }
 
@@ -97,11 +124,22 @@ struct TransferRow: View {
                 }
             }
             
-            // Progress bar
+            // Progress bar — indeterminate while a folder's total size is still
+            // being measured (totalBytes == 0), then a determinate bar.
             if transfer.state == .transferring || transfer.state == .queued {
-                ProgressView(value: transfer.progress)
-                    .progressViewStyle(.linear)
-                    .controlSize(.small)
+                if transfer.totalBytes == 0 {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Measuring…")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    ProgressView(value: transfer.progress)
+                        .progressViewStyle(.linear)
+                        .controlSize(.small)
+                }
             }
             
             // Error message

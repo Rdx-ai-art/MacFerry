@@ -182,6 +182,9 @@ struct TransferItem: Identifiable, Sendable {
     let direction: TransferDirection
     let sourcePath: String
     let destinationPath: String
+    /// Human-readable destination for the transfer panel — the device folder
+    /// for uploads (the mtp:// URL in destinationPath isn't user-friendly).
+    var destinationDisplay: String = ""
     /// var, not let: folder downloads learn their total from a measurement
     /// pass that completes after the item is queued.
     var totalBytes: UInt64

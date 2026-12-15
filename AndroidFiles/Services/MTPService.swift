@@ -74,6 +74,33 @@ final class MTPService: @unchecked Sendable {
     private var rawDevices: MTPRawDevicePtr?
     private var deviceLock = NSLock()
 
+    // MARK: Transfer cancellation
+
+    // Active progress bridges keyed by transfer id so the UI can cancel an
+    // in-flight transfer. The libmtp progress callback checks `cancelled` and
+    // aborts the call. Lock-guarded: bridges register/unregister on the MTP
+    // queue; cancelTransfer is called from the main thread.
+    private let transferLock = NSLock()
+    private var activeBridges: [UUID: ProgressBridge] = [:]
+
+    /// Cancel the in-flight transfer with this id (no-op if it already ended).
+    func cancelTransfer(_ id: UUID) {
+        transferLock.lock()
+        let bridge = activeBridges[id]
+        transferLock.unlock()
+        bridge?.cancel()
+    }
+
+    private func registerBridge(_ bridge: ProgressBridge, for id: UUID) {
+        transferLock.lock(); activeBridges[id] = bridge; transferLock.unlock()
+    }
+
+    private func unregisterBridge(_ bridge: ProgressBridge, for id: UUID) {
+        transferLock.lock()
+        if activeBridges[id] === bridge { activeBridges[id] = nil }
+        transferLock.unlock()
+    }
+
     // MARK: - Device Discovery
 
     /// Scan for connected MTP devices via raw USB enumeration. No device is opened,
@@ -302,6 +329,7 @@ final class MTPService: @unchecked Sendable {
     func downloadFile(
         fileId: UInt32,
         to localPath: String,
+        transferId: UUID? = nil,
         onProgress: @escaping @Sendable (UInt64, UInt64) -> Void
     ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -312,6 +340,7 @@ final class MTPService: @unchecked Sendable {
                 }
 
                 let bridge = ProgressBridge(onProgress: onProgress)
+                if let transferId { self.registerBridge(bridge, for: transferId) }
                 let context = Unmanaged.passUnretained(bridge).toOpaque()
 
                 let result = localPath.withCString { pathPtr in
@@ -324,6 +353,7 @@ final class MTPService: @unchecked Sendable {
                     )
                 }
 
+                if let transferId { self.unregisterBridge(bridge, for: transferId) }
                 if result == 0 {
                     continuation.resume(returning: ())
                 } else {
@@ -357,6 +387,7 @@ final class MTPService: @unchecked Sendable {
         folderId: UInt32,
         storageId: UInt32,
         to localDir: String,
+        transferId: UUID? = nil,
         onProgress: @escaping @Sendable (UInt64) -> Void
     ) async throws -> UInt64 {
         try FileManager.default.createDirectory(atPath: localDir, withIntermediateDirectories: true)
@@ -369,10 +400,16 @@ final class MTPService: @unchecked Sendable {
                     folderId: child.id,
                     storageId: storageId,
                     to: target,
+                    transferId: transferId,
                     onProgress: onProgress
                 )
             } else {
-                try await downloadFile(fileId: child.id, to: target) { _, _ in }
+                // Report continuous progress within the file (bytes-before-this-
+                // file + bytes-so-far), not just a jump when it completes.
+                let base = total
+                try await downloadFile(fileId: child.id, to: target, transferId: transferId) { sent, _ in
+                    onProgress(base + sent)
+                }
                 total += child.size
             }
             onProgress(total)
@@ -385,6 +422,7 @@ final class MTPService: @unchecked Sendable {
         from localPath: String,
         toParentId parentId: UInt32,
         storageId: UInt32,
+        transferId: UUID? = nil,
         onProgress: @escaping @Sendable (UInt64, UInt64) -> Void
     ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -412,6 +450,7 @@ final class MTPService: @unchecked Sendable {
                 fileTemplate?.pointee.filetype = self.libmtpFileType(for: fileName)
 
                 let bridge = ProgressBridge(onProgress: onProgress)
+                if let transferId { self.registerBridge(bridge, for: transferId) }
                 let context = Unmanaged.passUnretained(bridge).toOpaque()
 
                 let result = localPath.withCString { pathPtr in
@@ -423,6 +462,8 @@ final class MTPService: @unchecked Sendable {
                         context
                     )
                 }
+
+                if let transferId { self.unregisterBridge(bridge, for: transferId) }
 
                 // Clean up template. LIBMTP_destroy_file_t frees both the filename
                 // and the node — do NOT free the filename separately (double-free).

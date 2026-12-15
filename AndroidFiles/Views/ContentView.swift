@@ -62,6 +62,14 @@ struct ContentView: View {
                 }
                 .disabled(model.connectedDevice == nil)
                 .help("Refresh")
+                
+                Button {
+                    model.showTransferPanel.toggle()
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down.circle")
+                }
+                .help(model.showTransferPanel ? "Hide transfer panel" : "Show transfer panel")
+                .accessibilityLabel("Transfers")
             }
         }
         .sheet(isPresented: $showNewFolderSheet) {

@@ -337,7 +337,7 @@
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lmtp",
-					"-lusb-1.0",
+					"/opt/homebrew/opt/libusb/lib/libusb-1.0.a",
 					"-framework",
 					IOKit,
 					"-framework",
@@ -374,7 +374,7 @@
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lmtp",
-					"-lusb-1.0",
+					"/opt/homebrew/opt/libusb/lib/libusb-1.0.a",
 					"-framework",
 					IOKit,
 					"-framework",

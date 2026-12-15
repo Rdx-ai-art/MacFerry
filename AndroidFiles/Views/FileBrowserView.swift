@@ -118,12 +118,16 @@ private struct RowRegisterView: View {
 /// remote file only when the drop destination asks for it.
 final class MTPFilePromiseDelegate: NSObject, NSFilePromiseProviderDelegate, @unchecked Sendable {
     let entry: MTPEntry
+    /// Shared model — lets the drop-time write register as a tracked transfer
+    /// so drag-to-Finder exports show up in the transfer panel like downloads.
+    weak var model: AppModel?
     /// True once the write (or its failure) has been reported back to AppKit.
     /// Benign to race: it only gates pruning of finished delegates.
     private(set) var isDone = false
 
-    init(entry: MTPEntry) {
+    init(entry: MTPEntry, model: AppModel?) {
         self.entry = entry
+        self.model = model
     }
 
     func filePromiseProvider(_ sender: NSFilePromiseProvider, fileNameForType fileType: String) -> String {
@@ -136,10 +140,15 @@ final class MTPFilePromiseDelegate: NSObject, NSFilePromiseProviderDelegate, @un
         // Swift 6 region isolation.
         let completion = SendableCompletion(completionHandler)
         let entry = self.entry
+        let model = self.model
         Task {
             do {
-                if entry.isDirectory {
-                    // Folder drag: recreate the whole tree at the drop URL.
+                if let model {
+                    // Route through the model so the export is tracked in the
+                    // transfer panel (progress + completion), like a download.
+                    try await model.exportEntry(entry, to: url)
+                } else if entry.isDirectory {
+                    // Fallback (no model): download directly, untracked.
                     try await MTPService.shared.downloadFolder(
                         folderId: entry.id,
                         storageId: entry.storageId,
@@ -433,7 +442,7 @@ final class FileDragController: NSObject, NSDraggingSource {
         // them all and the destination writes each one on drop.
         var items: [NSDraggingItem] = []
         for dragged in draggedEntries {
-            let delegate = MTPFilePromiseDelegate(entry: dragged)
+            let delegate = MTPFilePromiseDelegate(entry: dragged, model: appModel)
             activeDelegates.append(delegate)
             let contentType: UTType
             if dragged.isDirectory {
@@ -551,8 +560,9 @@ struct FileBrowserView: View {
                 }
             }
             
-            // Transfer panel (if active)
-            if model.showTransferPanel && !model.transfers.isEmpty {
+            // Transfer panel — toggled from the toolbar; auto-shows when a
+            // transfer starts. Openable with no transfers (empty state).
+            if model.showTransferPanel {
                 TransferPanelView()
             }
         }
