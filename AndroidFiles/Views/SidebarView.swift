@@ -1,9 +1,9 @@
 import SwiftUI
+import AppKit
 
 /// Sidebar showing connected devices and their storage volumes.
 struct SidebarView: View {
     @Environment(AppModel.self) private var model
-    @State private var showHelp = false
     
     var body: some View {
         VStack(spacing: 0) {
@@ -58,39 +58,97 @@ struct SidebarView: View {
             }
             .listStyle(.sidebar)
 
-            // Settings + Help, pinned to the sidebar's bottom, centered.
-            // Icon-only, using the same Liquid Glass button treatment as
-            // the toolbar.
-            HStack(spacing: 14) {
-                Spacer()
-                SettingsLink {
-                    Image(systemName: "gearshape")
-                        .font(.title3)
-                }
-                .buttonStyle(.glass)
-                .help("Settings (⌘,)")
-                
-                Button {
-                    showHelp = true
-                } label: {
-                    Image(systemName: "questionmark.circle")
-                        .font(.title3)
-                }
-                .buttonStyle(.glass)
-                .help("Help & Keyboard Shortcuts")
-                Spacer()
-            }
-            .padding(.top, 10)
-            .padding(.bottom, 18)
-        }
-        .sheet(isPresented: $showHelp) {
-            HelpSheet()
+            Divider()
+
+            // Branding lockup (icon + wordmark + tagline + Settings/Help
+            // buttons), pinned to the sidebar's bottom, centered.
+            SidebarBrand()
         }
         .onAppear {
             model.startMonitoring()
         }
         .onDisappear {
             model.stopMonitoring()
+        }
+    }
+}
+
+// MARK: - Sidebar Branding
+
+/// Bottom branding block matching the user's reference: app icon on the left
+/// (the tallest element; clicking it opens About), a text column to its right
+/// ("MacFerry" wordmark + mint tagline), and the Settings/Help buttons tucked
+/// under the text column — empty space beneath the icon. Centered in sidebar.
+private struct SidebarBrand: View {
+    @State private var showHelp = false
+
+    /// Tagline green sampled from the reference mockup (#9EF5C0 — bright
+    /// spring/mint, lighter than the icon's Android green for dark-sidebar
+    /// legibility).
+    private let taglineGreen = Color(.sRGB, red: 158.0/255, green: 245.0/255, blue: 192.0/255)
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            // Icon — tallest element; opens About.
+            Button {
+                AboutWindowPresenter.show()
+            } label: {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 80, height: 80)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("About MacFerry")
+            .onHover { inside in
+                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+
+            // Text column: wordmark, tagline, then Settings/Help beneath.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 0) {
+                    Text("Mac")
+                        .font(.system(size: 27, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                    Text("Ferry")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                }
+
+                // Tagline + buttons wrapped in a centered VStack so the
+                // gear/help pair sits centered under the tagline above it.
+                VStack(spacing: 6) {
+                    Text("ANDROID FILE TRANSFER")
+                        .font(.system(size: 8, weight: .medium))
+                        .tracking(1)
+                        .foregroundStyle(taglineGreen)
+
+                    HStack(spacing: 14) {
+                        SettingsLink {
+                            Image(systemName: "gearshape")
+                                .font(.system(size: 13))
+                        }
+                        .buttonStyle(.glass)
+                        .help("Settings (⌘,)")
+
+                        Button {
+                            showHelp = true
+                        } label: {
+                            Image(systemName: "questionmark.circle")
+                                .font(.system(size: 13))
+                        }
+                        .buttonStyle(.glass)
+                        .help("Help & Keyboard Shortcuts")
+                    }
+                    .padding(.top, 2)
+                }
+            }
+        }
+        .padding(.top, 12)
+        .padding(.bottom, 16)
+        .sheet(isPresented: $showHelp) {
+            HelpSheet()
         }
     }
 }

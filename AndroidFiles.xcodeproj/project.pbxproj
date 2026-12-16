@@ -14,6 +14,7 @@
 		91DDF199A2E82FA2387826D6 /* MTPService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2FE6577FFC34736B76B187 /* MTPService.swift */; };
 		A330FC665FDCE8916A86814D /* TransferPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 414C25C29AD4A314E23BF9B5 /* TransferPanelView.swift */; };
 		B943E8B8CE25FE8A9F7F1B7A /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBEF707E930B9A09CE15171F /* AppModel.swift */; };
+		D1A94E741B44884189AB5F4A /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B822496B3D42405AA5C78C0E /* AboutView.swift */; };
 		E355C8381861E6723864C94C /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD91A9F31C668BF4150F7F3 /* ContentView.swift */; };
 		EEB3B361B957F309F5E6AE89 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2381CB1E857B65C981F152FC /* Assets.xcassets */; };
 /* End PBXBuildFile section */
@@ -24,6 +25,7 @@
 		414C25C29AD4A314E23BF9B5 /* TransferPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferPanelView.swift; sourceTree = "<group>"; };
 		5E088CACE9A83AACAD8FFA92 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		93634ADA0E69178F6C032EB6 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		B822496B3D42405AA5C78C0E /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		BCC6AA20248FBA924C20C772 /* AndroidFiles.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AndroidFiles.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C604320E364AF5F743CCCF80 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		CBEF707E930B9A09CE15171F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
@@ -53,6 +55,7 @@
 		27C9E4D880F7304C467CCB0D /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B822496B3D42405AA5C78C0E /* AboutView.swift */,
 				FAD91A9F31C668BF4150F7F3 /* ContentView.swift */,
 				E6042CA449B49E481442C88C /* FileBrowserView.swift */,
 				93634ADA0E69178F6C032EB6 /* SidebarView.swift */,
@@ -168,6 +171,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D1A94E741B44884189AB5F4A /* AboutView.swift in Sources */,
 				2EA6C8C6572C7FE02EAE2A7D /* AndroidFilesApp.swift in Sources */,
 				B943E8B8CE25FE8A9F7F1B7A /* AppModel.swift in Sources */,
 				E355C8381861E6723864C94C /* ContentView.swift in Sources */,
@@ -344,7 +348,7 @@
 					CoreFoundation,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hermes.androidfiles;
-				PRODUCT_NAME = AndroidFiles;
+				PRODUCT_NAME = MacFerry;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/libmtp/include";
 			};
@@ -381,7 +385,7 @@
 					CoreFoundation,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hermes.androidfiles;
-				PRODUCT_NAME = AndroidFiles;
+				PRODUCT_NAME = MacFerry;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/libmtp/include";
 			};

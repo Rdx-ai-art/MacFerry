@@ -11,9 +11,11 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>AndroidFiles</string>
+    <string>MacFerry</string>
     <key>CFBundleDisplayName</key>
-    <string>Android Files</string>
+    <string>MacFerry</string>
+    <key>CFBundleIconName</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

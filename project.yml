@@ -29,7 +29,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hermes.androidfiles
-        PRODUCT_NAME: AndroidFiles
+        PRODUCT_NAME: MacFerry
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: AndroidFiles/Resources/Info.plist
         INFOPLIST_KEY_NSUsbPrivateDescriptions: ""
         HEADER_SEARCH_PATHS:

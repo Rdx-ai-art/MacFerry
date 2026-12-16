@@ -12,7 +12,7 @@ struct ContentView: View {
         
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
+                .navigationSplitViewColumnWidth(min: 252, ideal: 266, max: 340)
         } detail: {
             FileBrowserView()
         }
@@ -72,6 +72,7 @@ struct ContentView: View {
                 .accessibilityLabel("Transfers")
             }
         }
+        .navigationTitle("")
         .sheet(isPresented: $showNewFolderSheet) {
             NewFolderSheet(name: $newFolderName) {
                 Task {

@@ -14,6 +14,14 @@ struct AndroidFilesApp: App {
         .defaultSize(width: 960, height: 640)
         .windowToolbarStyle(.unified)
         .commands {
+            // Replace the system About panel with the custom MacFerry-branded
+            // one (wordmark + tagline, which the standard panel can't render).
+            CommandGroup(replacing: .appInfo) {
+                Button("About MacFerry") {
+                    AboutWindowPresenter.show()
+                }
+            }
+            
             // File menu
             CommandGroup(replacing: .newItem) {
                 Button("New Folder…") {
