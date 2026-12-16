@@ -16,6 +16,7 @@
 		B943E8B8CE25FE8A9F7F1B7A /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBEF707E930B9A09CE15171F /* AppModel.swift */; };
 		D1A94E741B44884189AB5F4A /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B822496B3D42405AA5C78C0E /* AboutView.swift */; };
 		E355C8381861E6723864C94C /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD91A9F31C668BF4150F7F3 /* ContentView.swift */; };
+		E56BCCE04F8C352CB51BEBFA /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D886C000819877B12B0A428C /* OnboardingView.swift */; };
 		EEB3B361B957F309F5E6AE89 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2381CB1E857B65C981F152FC /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -29,6 +30,7 @@
 		BCC6AA20248FBA924C20C772 /* AndroidFiles.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AndroidFiles.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C604320E364AF5F743CCCF80 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		CBEF707E930B9A09CE15171F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		D886C000819877B12B0A428C /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		E6042CA449B49E481442C88C /* FileBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileBrowserView.swift; sourceTree = "<group>"; };
 		FAD91A9F31C668BF4150F7F3 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		FB2FE6577FFC34736B76B187 /* MTPService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MTPService.swift; sourceTree = "<group>"; };
@@ -58,6 +60,7 @@
 				B822496B3D42405AA5C78C0E /* AboutView.swift */,
 				FAD91A9F31C668BF4150F7F3 /* ContentView.swift */,
 				E6042CA449B49E481442C88C /* FileBrowserView.swift */,
+				D886C000819877B12B0A428C /* OnboardingView.swift */,
 				93634ADA0E69178F6C032EB6 /* SidebarView.swift */,
 				414C25C29AD4A314E23BF9B5 /* TransferPanelView.swift */,
 			);
@@ -178,6 +181,7 @@
 				641C7024FF19ACC0E0BB7309 /* FileBrowserView.swift in Sources */,
 				91DDF199A2E82FA2387826D6 /* MTPService.swift in Sources */,
 				61FB8C31351142F671750A1A /* Models.swift in Sources */,
+				E56BCCE04F8C352CB51BEBFA /* OnboardingView.swift in Sources */,
 				3517D672F0794E7E89B71F91 /* SidebarView.swift in Sources */,
 				A330FC665FDCE8916A86814D /* TransferPanelView.swift in Sources */,
 			);

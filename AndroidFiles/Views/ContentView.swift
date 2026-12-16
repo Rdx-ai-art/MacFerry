@@ -10,6 +10,7 @@ struct ContentView: View {
     var body: some View {
         @Bindable var model = model
         
+        ZStack {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 252, ideal: 266, max: 340)
@@ -88,6 +89,14 @@ struct ContentView: View {
                 }
             }
         }
+
+        if !model.hasSeenOnboarding {
+            OnboardingView(onFinish: { model.completeOnboarding() })
+                .transition(.opacity)
+                .zIndex(10)
+        }
+        }
+        .animation(.easeInOut(duration: 0.4), value: model.hasSeenOnboarding)
     }
 }
 

@@ -21,6 +21,20 @@ final class AppModel {
     /// Error message from the last failed operation.
     private(set) var lastError: String?
     
+    // MARK: - Onboarding
+    
+    /// Whether the first-launch intro has been seen (completed or skipped).
+    /// Persisted in UserDefaults so it shows once; re-openable from Settings.
+    var hasSeenOnboarding: Bool = UserDefaults.standard.bool(forKey: "MacFerryHasSeenOnboarding") {
+        didSet { UserDefaults.standard.set(hasSeenOnboarding, forKey: "MacFerryHasSeenOnboarding") }
+    }
+    
+    /// Marks the intro as seen.
+    func completeOnboarding() { hasSeenOnboarding = true }
+    
+    /// Re-opens the welcome tour on demand (Settings → Show Tutorial).
+    func restartOnboarding() { hasSeenOnboarding = false }
+    
     // MARK: - File Browser State
     
     /// Currently selected storage ID.

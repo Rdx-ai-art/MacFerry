@@ -98,6 +98,21 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
+                Button("Show Tutorial…") {
+                    model.restartOnboarding()
+                    // Surface the tour on the main window and bring it forward.
+                    if let main = NSApp.windows.first(where: { $0.title == "MacFerry" && $0.isVisible }) {
+                        main.makeKeyAndOrderFront(nil)
+                    }
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            } header: {
+                Text("Getting Started")
+            } footer: {
+                Text("Replay the welcome tour whenever you like.")
+            }
+            
+            Section {
                 LabeledContent("Save downloads to") {
                     Text(model.downloadDirectory.path)
                         .textSelection(.enabled)
