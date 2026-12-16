@@ -73,6 +73,13 @@ struct ContentView: View {
             }
         }
         .navigationTitle("")
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let error = model.lastError {
+                ErrorBanner(message: error) { model.dismissError() }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.lastError)
         .sheet(isPresented: $showNewFolderSheet) {
             NewFolderSheet(name: $newFolderName) {
                 Task {
@@ -178,5 +185,37 @@ struct NewFolderSheet: View {
         }
         .padding(24)
         .frame(minWidth: 300)
+    }
+}
+
+// MARK: - Error Banner
+
+/// Non-modal banner surfacing `AppModel.lastError` at the top of the window.
+/// Dismissible; updates in place so recurring errors don't stack modal alerts.
+struct ErrorBanner: View {
+    let message: String
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            Text(message)
+                .font(.callout)
+                .lineLimit(2)
+                .truncationMode(.tail)
+            Spacer(minLength: 8)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss")
+            .accessibilityLabel("Dismiss error")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(.orange.opacity(0.14))
+        .overlay(Divider(), alignment: .bottom)
     }
 }
