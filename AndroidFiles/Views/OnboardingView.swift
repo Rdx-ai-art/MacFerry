@@ -38,8 +38,8 @@ enum OnboardingContent {
               intro: "Plug your Android in over USB, then click it in the sidebar to open its storage.",
               accent: Color.accentColor,
               spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
-                  .init(rect: CGRect(x: 0.020, y: 0.090, width: 0.190, height: 0.045), badgePos: .right),
-                  .init(rect: CGRect(x: 0.020, y: 0.250, width: 0.110, height: 0.045), badgePos: .below),
+                  .init(rect: CGRect(x: 0.010, y: 0.086, width: 0.095, height: 0.048), badgePos: .right),
+                  .init(rect: CGRect(x: 0.010, y: 0.252, width: 0.092, height: 0.034), badgePos: .below),
               ]),
               instructions: ["Your device docks here once connected",
                               "Not showing up? Hit Rescan"]),
@@ -47,7 +47,7 @@ enum OnboardingContent {
               intro: "Browse your phone's storage the way you'd expect — fast and familiar.",
               accent: .teal,
               spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
-                  .init(rect: CGRect(x: 0.858, y: 0.012, width: 0.035, height: 0.042), badgePos: .left),   // 1 view toggle
+                  .init(rect: CGRect(x: 0.862, y: 0.012, width: 0.030, height: 0.028), badgePos: .left),   // 1 view toggle
                   .init(rect: CGRect(x: 0.230, y: 0.062, width: 0.600, height: 0.042), badgePos: .right), // 2 search
               ], altImage: "onboard_root_list"),
               instructions: ["Switch between grid and list view",
@@ -56,12 +56,12 @@ enum OnboardingContent {
               intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.265, y: 0.140, width: 0.160, height: 0.115), badgePos: .below),
+                  .init(rect: CGRect(x: 0.263, y: 0.150, width: 0.162, height: 0.113), badgePos: .below),
                   .init(rect: CGRect(x: 0.240, y: 0.735, width: 0.750, height: 0.135), badgePos: .above),
               ]),
               sideBySide: "onboard_finder",
-              instructions: ["Drag files between the two windows",
-                              "Watch live progress in the Transfers panel"]),
+              instructions: ["Double-click a file — or right-click → Download — to save it to your set folder",
+                              "Drag files between the two windows and watch live progress in the Transfers panel"]),
         .init(title: "Step 4 · Tidy the deck",
               intro: "Keep your cargo in order; set your download folder in Settings.",
               accent: .purple,
@@ -237,14 +237,23 @@ struct SpotlightOverlay: View {
                     let n = max(1, spec.spots.count)
                     let active = Int(t / 2.6) % n
                     let glow = 0.5 + 0.5 * sin(2 * .pi * t / 1.1)
+                    let shimmer = 0.5 + 0.5 * sin(2 * .pi * t / 2.4)   // slow breathing glow
                     ForEach(Array(spec.spots.enumerated()), id: \.offset) { i, s in
                         let cx = s.rect.midX * W
                         let cy = s.rect.midY * H
                         let hw = s.rect.width * W
                         let hh = s.rect.height * H
 
+                        if i == active {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(accent.opacity(0.10 + 0.10 * shimmer))
+                                .frame(width: hw + 12, height: hh + 12)
+                                .position(x: cx, y: cy)
+                                .blur(radius: 9)
+                        }
+
                         RoundedRectangle(cornerRadius: 10)
-                            .stroke(accent.opacity(i == active ? 0.95 : 0.35), lineWidth: i == active ? 2 : 1)
+                            .stroke(accent.opacity(i == active ? 0.95 : 0.6), lineWidth: i == active ? 2.5 : 1.5)
                             .frame(width: hw, height: hh)
                             .position(x: cx, y: cy)
                             .shadow(color: accent.opacity(i == active ? 0.75 : 0), radius: i == active ? 6 + 8 * glow : 0)
