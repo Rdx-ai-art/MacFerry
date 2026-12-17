@@ -56,7 +56,7 @@ enum OnboardingContent {
               intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.255, y: 0.245, width: 0.160, height: 0.155), badgePos: .right),  // 1 context menu
+                  .init(rect: CGRect(x: 0.240, y: 0.120, width: 0.180, height: 0.280), badgePos: .right),  // 1 tiles + context menu
                   .init(rect: CGRect(x: 0.225, y: 0.740, width: 0.775, height: 0.250), badgePos: .above),  // 2 transfers panel
               ]),
               sideBySide: "onboard_finder",
@@ -200,11 +200,10 @@ struct SpotlightCanvas: View {
                 // while search is highlighted.
                 let period = CGFloat(2.6 * Double(max(1, spec.spots.count)))
                 let pf = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: period) / period
-                let op: Double = pf < 0.08 ? 1 - Double(smooth(pf / 0.08))
-                              : pf < 0.23 ? 0
-                              : pf < 0.38 ? Double(smooth((pf - 0.23) / 0.15))
-                              : pf < 0.92 ? 1
-                              : 1 - Double(smooth((pf - 0.92) / 0.08))
+                let op: Double = pf < 0.12 ? 0
+                              : pf < 0.30 ? Double(smooth((pf - 0.12) / 0.18))
+                              : pf < 0.88 ? 1
+                              : 1 - Double(smooth((pf - 0.88) / 0.12))
                 Image(alt)
                     .resizable()
                     .scaledToFit()
