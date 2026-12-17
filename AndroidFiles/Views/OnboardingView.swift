@@ -582,6 +582,11 @@ struct WindowChromeHider: NSViewRepresentable {
                 w.titlebarAppearsTransparent = true
                 w.titleVisibility = .hidden
                 w.backgroundColor = NSColor(srgbRed: 0.04, green: 0.16, blue: 0.32, alpha: 1)
+                if active {
+                    // Drop keyboard focus so the empty-state "Scan for Devices"
+                    // button's focus ring doesn't bleed through the tutorial.
+                    w.makeFirstResponder(nil)
+                }
             }
         }
         attempt(12)
