@@ -115,7 +115,9 @@ struct OnboardingView: View {
         Group {
             if page == 0 { FerryWelcomePage() }
             else if page == pageCount - 1 { FinalePage() }
-            else { FeaturePage(step: OnboardingContent.steps[page - 1]) }
+            else if page >= 1 && page <= OnboardingContent.steps.count {
+                FeaturePage(step: OnboardingContent.steps[page - 1])
+            } else { FerryWelcomePage() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .id(page)
@@ -131,13 +133,13 @@ struct OnboardingView: View {
             Spacer()
             HStack(spacing: 10) {
                 if page > 0 {
-                    Button("Back") { dir = -1; withAnimation(.easeInOut) { page -= 1 } }
+                    Button("Back") { dir = -1; withAnimation(.easeInOut) { page = max(0, page - 1) } }
                         .buttonStyle(.plain)
                         .foregroundStyle(.white.opacity(0.85))
                 }
                 Button(page == pageCount - 1 ? "Cast Off ⚓" : "Next") {
                     if page == pageCount - 1 { finish() }
-                    else { dir = 1; withAnimation(.easeInOut) { page += 1 } }
+                    else { dir = 1; withAnimation(.easeInOut) { page = min(pageCount - 1, page + 1) } }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
