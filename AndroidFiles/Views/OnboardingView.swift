@@ -3,17 +3,21 @@ import AppKit
 
 // MARK: - Spotlight model
 
-/// A highlighted region on a screenshot, in normalized (0–1) coordinates.
-/// Order in the array == the number shown on the screenshot (1, 2, 3…).
+enum BadgePos { case left, right, above, below }
+
+/// A highlighted region on a screenshot, normalized (0–1). `badgePos` places the
+/// number badge just OUTSIDE the rect so it never covers the UI text.
 struct SpotlightShot: Identifiable {
     let id = UUID()
     var rect: CGRect
+    var badgePos: BadgePos = .below
 }
 
 struct SpotlightSpec {
     var image: String
     var aspect: CGFloat = 1.325
     var spots: [SpotlightShot]
+    var altImage: String? = nil   // crossfaded alternates (grid⇄list)
 }
 
 // MARK: - Step model
@@ -23,6 +27,7 @@ struct OnboardingStep {
     let intro: String
     let accent: Color
     var spotlight: SpotlightSpec? = nil
+    var panes: [SpotlightSpec]? = nil     // multi-screenshot step
     var sideBySide: String? = nil
     var instructions: [String] = []
 }
@@ -33,8 +38,8 @@ enum OnboardingContent {
               intro: "Plug your Android in over USB, then click it in the sidebar to open its storage.",
               accent: Color.accentColor,
               spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
-                  .init(rect: CGRect(x: 0.020, y: 0.090, width: 0.190, height: 0.045)),  // 1 device row
-                  .init(rect: CGRect(x: 0.020, y: 0.250, width: 0.110, height: 0.045)),  // 2 rescan
+                  .init(rect: CGRect(x: 0.020, y: 0.090, width: 0.190, height: 0.045), badgePos: .right),
+                  .init(rect: CGRect(x: 0.020, y: 0.250, width: 0.110, height: 0.045), badgePos: .below),
               ]),
               instructions: ["Your device docks here once connected",
                               "Not showing up? Hit Rescan"]),
@@ -42,19 +47,17 @@ enum OnboardingContent {
               intro: "Browse your phone's storage the way you'd expect — fast and familiar.",
               accent: .teal,
               spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
-                  .init(rect: CGRect(x: 0.230, y: 0.140, width: 0.760, height: 0.330)),  // 1 folder grid
-                  .init(rect: CGRect(x: 0.230, y: 0.062, width: 0.760, height: 0.042)),  // 2 search
-                  .init(rect: CGRect(x: 0.855, y: 0.012, width: 0.135, height: 0.042)),  // 3 toolbar
-              ]),
-              instructions: ["Browse folders in grid or list view",
-                              "Search to find anything instantly",
-                              "Switch view, create folders, refresh here"]),
+                  .init(rect: CGRect(x: 0.858, y: 0.012, width: 0.035, height: 0.042), badgePos: .left),   // 1 view toggle
+                  .init(rect: CGRect(x: 0.230, y: 0.062, width: 0.600, height: 0.042), badgePos: .right), // 2 search
+              ], altImage: "onboard_root_list"),
+              instructions: ["Switch between grid and list view",
+                              "Search to find anything instantly in the current directory"]),
         .init(title: "Step 3 · Ship the goods",
               intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.265, y: 0.140, width: 0.160, height: 0.115)),  // 1 drag files
-                  .init(rect: CGRect(x: 0.240, y: 0.735, width: 0.750, height: 0.135)),  // 2 transfers panel
+                  .init(rect: CGRect(x: 0.265, y: 0.140, width: 0.160, height: 0.115), badgePos: .below),
+                  .init(rect: CGRect(x: 0.240, y: 0.735, width: 0.750, height: 0.135), badgePos: .above),
               ]),
               sideBySide: "onboard_finder",
               instructions: ["Drag files between the two windows",
@@ -62,12 +65,22 @@ enum OnboardingContent {
         .init(title: "Step 4 · Tidy the deck",
               intro: "Keep your cargo in order; set your download folder in Settings.",
               accent: .purple,
-              spotlight: SpotlightSpec(image: "onboard_dl_list", spots: [
-                  .init(rect: CGRect(x: 0.855, y: 0.012, width: 0.135, height: 0.042)),  // 1 toolbar
-                  .init(rect: CGRect(x: 0.230, y: 0.110, width: 0.760, height: 0.105)),  // 2 file rows
-              ]),
-              instructions: ["Create folders & refresh here",
-                              "Rename or delete files (with a safety net)"]),
+              panes: [
+                  SpotlightSpec(image: "onboard_dl_list", spots: [
+                      .init(rect: CGRect(x: 0.855, y: 0.012, width: 0.135, height: 0.042), badgePos: .left),  // 1 toolbar
+                      .init(rect: CGRect(x: 0.230, y: 0.110, width: 0.760, height: 0.105), badgePos: .below), // 2 rows
+                  ]),
+                  SpotlightSpec(image: "onboard_rename", spots: [
+                      .init(rect: CGRect(x: 0.390, y: 0.190, width: 0.160, height: 0.150), badgePos: .right), // 3 context menu
+                  ]),
+                  SpotlightSpec(image: "onboard_settings", spots: [
+                      .init(rect: CGRect(x: 0.350, y: 0.500, width: 0.430, height: 0.100), badgePos: .left),  // 4 download loc
+                  ]),
+              ],
+              instructions: ["Create folders & refresh from the toolbar",
+                              "Right-click a file to rename or delete (with confirmation)",
+                              "Pick Rename… or Delete from the menu",
+                              "Set your download folder in Settings"]),
     ]
 }
 
@@ -151,7 +164,7 @@ struct OnboardingView: View {
     }
 }
 
-// MARK: - Spotlight canvas (overlays anchored exactly on the rendered image)
+// MARK: - Spotlight canvas
 
 struct SpotlightNumbered: View {
     let spec: SpotlightSpec
@@ -159,20 +172,21 @@ struct SpotlightNumbered: View {
     @State private var start = Date()
 
     var body: some View {
-        SpotlightCanvas(spec: spec, accent: accent, start: start)
+        SpotlightCanvas(spec: spec, accent: accent, start: start, numberStart: 1)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
             .padding(.vertical, 4)
     }
 }
 
-/// Image scaled-to-fit with dim holes, cycling section ring, and static number
-/// badges — all positioned in the image's OWN coordinate space via an overlay,
-/// so normalized rects land exactly on the features regardless of letterboxing.
+/// Image (+ optional crossfade alternate) with light dim holes, cycling section
+/// ring, and number badges placed outside the rect. All anchored in the image's
+/// own coordinate space via an overlay so normalized rects land exactly.
 struct SpotlightCanvas: View {
     let spec: SpotlightSpec
     let accent: Color
     let start: Date
+    var numberStart: Int = 1
 
     var body: some View {
         Image(spec.image)
@@ -180,7 +194,22 @@ struct SpotlightCanvas: View {
             .scaledToFit()
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
-            .overlay(SpotlightOverlay(spec: spec, accent: accent, start: start))
+            .overlay(alternateLayer)
+            .overlay(SpotlightOverlay(spec: spec, accent: accent, start: start, numberStart: numberStart))
+    }
+
+    @ViewBuilder private var alternateLayer: some View {
+        if let alt = spec.altImage {
+            TimelineView(.animation) { tl in
+                let vc = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: 6.0)
+                let op: Double = vc < 2.6 ? 0 : (vc < 3.2 ? Double((vc - 2.6) / 0.6) : (vc < 5.6 ? 1 : 1 - Double((vc - 5.6) / 0.4)))
+                Image(alt)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .opacity(op)
+            }
+        }
     }
 }
 
@@ -188,6 +217,7 @@ struct SpotlightOverlay: View {
     let spec: SpotlightSpec
     let accent: Color
     let start: Date
+    var numberStart: Int = 1
 
     var body: some View {
         GeometryReader { ig in
@@ -225,16 +255,32 @@ struct SpotlightOverlay: View {
                             .position(x: cx, y: cy)
                             .shadow(color: accent.opacity(i == active ? 0.75 : 0), radius: i == active ? 6 + 8 * glow : 0)
 
-                        NumberBadge(number: i + 1, accent: accent)
-                            .position(x: cx, y: cy)
+                        NumberBadge(number: numberStart + i, accent: accent)
+                            .position(x: badgeX(s, W: W), y: badgeY(s, H: H))
                     }
                 }
             }
         }
     }
+
+    private func badgeX(_ s: SpotlightShot, W: CGFloat) -> CGFloat {
+        let off: CGFloat = 26
+        switch s.badgePos {
+        case .left:  return max(14, s.rect.minX * W - off)
+        case .right: return min(W - 14, s.rect.maxX * W + off)
+        case .above, .below: return min(max(s.rect.midX * W, 14), W - 14)
+        }
+    }
+    private func badgeY(_ s: SpotlightShot, H: CGFloat) -> CGFloat {
+        let off: CGFloat = 24
+        switch s.badgePos {
+        case .above: return max(14, s.rect.minY * H - off)
+        case .below: return min(H - 14, s.rect.maxY * H + off)
+        case .left, .right: return s.rect.midY * H
+        }
+    }
 }
 
-/// Small static number badge (the section ring does the highlighting now).
 struct NumberBadge: View {
     let number: Int
     let accent: Color
@@ -257,15 +303,9 @@ private struct FerryWelcomePage: View {
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-            Text("Welcome aboard")
-                .font(.title)
-                .foregroundStyle(.white.opacity(0.9))
+            Text("Welcome aboard").font(.title).foregroundStyle(.white.opacity(0.9))
             MacFerryWordmark(size: 56)
-
-            VoyageRow(start: start)
-                .frame(height: 160)
-                .padding(.top, 4)
-
+            VoyageRow(start: start).frame(height: 160).padding(.top, 4)
             WaveStrip().frame(height: 36)
             Spacer()
         }
@@ -275,13 +315,11 @@ private struct FerryWelcomePage: View {
 
 private struct VoyageRow: View {
     let start: Date
-
     var body: some View {
         GeometryReader { geo in
             let W = geo.size.width
             let xL = -W * 0.30
             let xR = W * 0.30
-            // cycle 7.2s: dwell-L 1.0 · sail-R 2.6 · dwell-R 1.0 · sail-L 2.6
             TimelineView(.animation) { tl in
                 let p = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: 7.2)
                 let seg = p < 1.0 ? 0 : (p < 3.6 ? 1 : (p < 4.6 ? 2 : 3))
@@ -290,7 +328,6 @@ private struct VoyageRow: View {
                       : seg == 2 ? xR
                       : xR + (xL - xR) * smooth((p - 4.6) / 2.6)
                 let flip: CGFloat = seg >= 2 ? -1 : 1
-
                 ZStack {
                     Capsule().fill(.white.opacity(0.16)).frame(width: W * 0.66, height: 3)
                     HStack {
@@ -307,7 +344,6 @@ private struct VoyageRow: View {
     }
 }
 
-/// Ferry glyph with a smoothed directional flip + trailing mouse cursor.
 private struct BoatGlyph: View {
     let width: CGFloat
     let x: CGFloat
@@ -317,9 +353,7 @@ private struct BoatGlyph: View {
     var body: some View {
         ZStack {
             Image("onboard_boat")
-                .resizable()
-                .scaledToFit()
-                .frame(width: width)
+                .resizable().scaledToFit().frame(width: width)
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                 .scaleEffect(x: flip)
                 .animation(.easeInOut(duration: 0.45), value: flip)
@@ -338,19 +372,14 @@ private struct PortIcon: View {
     let label: String
     var body: some View {
         VStack(spacing: 6) {
-            Image(image)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 88, height: 88)
+            Image(image).resizable().scaledToFit().frame(width: 88, height: 88)
                 .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
-            Text(label)
-                .font(.headline)
-                .foregroundStyle(.white.opacity(0.9))
+            Text(label).font(.headline).foregroundStyle(.white.opacity(0.9))
         }
     }
 }
 
-private struct WaveStrip: View {
+struct WaveStrip: View {
     @State private var shift = false
     var body: some View {
         GeometryReader { geo in
@@ -384,16 +413,20 @@ private struct FeaturePage: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(step.title)
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.white)
-            Text(step.intro)
-                .font(.callout)
-                .foregroundStyle(.white.opacity(0.85))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 560)
+            Text(step.title).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+            Text(step.intro).font(.callout).foregroundStyle(.white.opacity(0.85))
+                .multilineTextAlignment(.center).frame(maxWidth: 560)
 
-            if let spec = step.spotlight {
+            if let panes = step.panes {
+                HStack(spacing: 12) {
+                    ForEach(Array(panes.enumerated()), id: \.offset) { i, spec in
+                        SpotlightCanvas(spec: spec, accent: step.accent, start: Date(),
+                                         numberStart: numberOffset(panes, i))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .padding(.horizontal, 16)
+            } else if let spec = step.spotlight {
                 if let side = step.sideBySide {
                     TransferVoyage(spec: spec, sideImage: side, accent: step.accent)
                 } else {
@@ -403,12 +436,16 @@ private struct FeaturePage: View {
 
             NumberedInstructions(instructions: step.instructions, accent: step.accent)
         }
-        .padding(.horizontal, 32)
+        .padding(.horizontal, 24)
         .padding(.bottom, 4)
+    }
+
+    private func numberOffset(_ panes: [SpotlightSpec], _ i: Int) -> Int {
+        panes.prefix(i).reduce(1) { $0 + $1.spots.count }
     }
 }
 
-/// Step 3: MacFerry (grid⇄list crossfade) beside Finder, ferry + cursor gliding between.
+/// Step 3: MacFerry grid beside Finder, ferry + cursor gliding between.
 private struct TransferVoyage: View {
     let spec: SpotlightSpec
     let sideImage: String
@@ -430,27 +467,11 @@ private struct TransferVoyage: View {
                        : seg == 2 ? xR
                        : xR + (xL - xR) * smooth((p - 4.4) / 2.6)
                 let flip: CGFloat = seg >= 2 ? -1 : 1
-                let vc = CGFloat(t).truncatingRemainder(dividingBy: 6.0)
-                let listOp: Double = vc < 2.6 ? 0 : (vc < 3.2 ? Double((vc - 2.6) / 0.6) : (vc < 5.6 ? 1 : 1 - Double((vc - 5.6) / 0.4)))
 
                 ZStack {
                     HStack(spacing: 16) {
-                        // MacFerry pane: grid base + list crossfade + anchored overlay
-                        Image("onboard_dl_grid")
-                            .resizable()
-                            .scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
-                            .overlay(Image("onboard_dl_list")
-                                .resizable()
-                                .scaledToFit()
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                                .opacity(listOp))
-                            .overlay(SpotlightOverlay(spec: spec, accent: accent, start: start))
-
-                        Image(sideImage)
-                            .resizable()
-                            .scaledToFit()
+                        SpotlightCanvas(spec: spec, accent: accent, start: start)
+                        Image(sideImage).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
                     }
@@ -468,7 +489,7 @@ private struct NumberedInstructions: View {
     let accent: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(instructions.enumerated()), id: \.offset) { i, text in
                 HStack(spacing: 10) {
                     ZStack {
@@ -484,33 +505,28 @@ private struct NumberedInstructions: View {
     }
 }
 
-// MARK: - Finale Page
+// MARK: - Finale Page (with sea animation like the welcome page)
 
 private struct FinalePage: View {
     @State private var pulse = false
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             Spacer()
-            Text("⚓").font(.system(size: 64))
+            Text("⚓").font(.system(size: 60))
                 .scaleEffect(pulse ? 1.08 : 0.96)
                 .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
-            Text("You're all set — cast off!")
-                .font(.system(size: 32, weight: .bold))
-                .foregroundStyle(.white)
+            Text("You're all set — cast off!").font(.system(size: 32, weight: .bold)).foregroundStyle(.white)
             HStack(spacing: 16) {
                 Image("onboard_mac").resizable().scaledToFit().frame(width: 46, height: 46)
                 Image(systemName: "arrow.left.arrow.right").font(.title2).foregroundStyle(.white.opacity(0.8))
                 Image("onboard_android").resizable().scaledToFit().frame(width: 46, height: 46)
             }
-            Text("That's the whole voyage. Bon voyage!")
-                .font(.title3)
-                .foregroundStyle(.white.opacity(0.85))
+            Text("That's the whole voyage. Bon voyage!").font(.title3).foregroundStyle(.white.opacity(0.85))
+            WaveStrip().frame(height: 34).padding(.top, 6)
             Spacer()
             Text("You can replay this tour anytime from Settings → Show Tutorial.")
-                .font(.footnote)
-                .foregroundStyle(.white.opacity(0.65))
-                .padding(.bottom, 8)
+                .font(.footnote).foregroundStyle(.white.opacity(0.65)).padding(.bottom, 8)
         }
         .onAppear {
             withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { pulse = true }
@@ -533,5 +549,55 @@ private struct ProgressDots: View {
                     .animation(.spring(duration: 0.3), value: current)
             }
         }
+    }
+}
+
+// MARK: - Hide window chrome during onboarding
+
+/// Makes the title bar transparent + full-size content so the ocean gradient
+/// runs to the top while the tour is showing.
+struct WindowChromeHider: NSViewRepresentable {
+    let active: Bool
+
+    final class Coord { var savedToolbar: NSToolbar? }
+    func makeCoordinator() -> Coord { Coord() }
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ nsView: NSView, context: Context) {
+        func attempt(_ tries: Int) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                guard let w = nsView.window else {
+                    if tries > 0 { attempt(tries - 1) }
+                    return
+                }
+                if active {
+                    w.styleMask.insert(.fullSizeContentView)
+                    w.titlebarAppearsTransparent = true
+                    w.titleVisibility = .hidden
+                    w.backgroundColor = NSColor(srgbRed: 0.04, green: 0.16, blue: 0.32, alpha: 1)
+                    if w.toolbar != nil && context.coordinator.savedToolbar == nil {
+                        context.coordinator.savedToolbar = w.toolbar
+                        w.toolbar = nil
+                    }
+                } else {
+                    w.styleMask.remove(.fullSizeContentView)
+                    w.backgroundColor = NSColor.windowBackgroundColor
+                    w.titleVisibility = .visible
+                    w.titlebarAppearsTransparent = false
+                    if let saved = context.coordinator.savedToolbar {
+                        w.toolbar = saved
+                        context.coordinator.savedToolbar = nil
+                    }
+                }
+            }
+        }
+        attempt(12)
+    }
+}
+
+struct ToolbarHider: ViewModifier {
+    let hide: Bool
+    func body(content: Content) -> some View {
+        if hide { content.toolbar(.hidden, for: .windowToolbar) } else { content }
     }
 }

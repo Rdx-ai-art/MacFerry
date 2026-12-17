@@ -94,9 +94,12 @@ struct ContentView: View {
             OnboardingView(onFinish: { model.completeOnboarding() })
                 .transition(.opacity)
                 .zIndex(10)
+                .ignoresSafeArea()
         }
         }
         .animation(.easeInOut(duration: 0.4), value: model.hasSeenOnboarding)
+        .modifier(ToolbarHider(hide: !model.hasSeenOnboarding))
+        .background(WindowChromeHider(active: !model.hasSeenOnboarding))
     }
 }
 
