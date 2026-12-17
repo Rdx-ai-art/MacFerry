@@ -106,6 +106,7 @@ struct OnboardingView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(0.75))
                 .font(.callout)
+                .pointerStyle(.link)
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)
@@ -136,6 +137,7 @@ struct OnboardingView: View {
                     Button("Back") { dir = -1; withAnimation(.easeInOut) { page = max(0, page - 1) } }
                         .buttonStyle(.plain)
                         .foregroundStyle(.white.opacity(0.85))
+                        .pointerStyle(.link)
                 }
                 Button(page == pageCount - 1 ? "Cast Off ⚓" : "Next") {
                     if page == pageCount - 1 { finish() }
