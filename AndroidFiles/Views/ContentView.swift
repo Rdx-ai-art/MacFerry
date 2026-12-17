@@ -14,6 +14,8 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 252, ideal: 266, max: 340)
+                .scrollContentBackground(.hidden)
+                .background(FerryPalette.navy)
         } detail: {
             FileBrowserView()
         }

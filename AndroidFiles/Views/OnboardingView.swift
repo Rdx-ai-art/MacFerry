@@ -1,6 +1,12 @@
 import SwiftUI
 import AppKit
 
+/// Shared brand palette — the deep-navy window tint that shows through
+/// translucent content (grid mode, sidebar) for a cohesive look.
+enum FerryPalette {
+    static let navy = Color(red: 0.04, green: 0.16, blue: 0.32)
+}
+
 // MARK: - Spotlight model
 
 enum BadgePos { case left, right, above, below }
@@ -121,14 +127,18 @@ struct OnboardingView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(0.75))
                 .font(.callout)
-                .pointerStyle(.link)
+                .onHover { inside in
+                    if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                }
             Spacer()
             HStack(spacing: 10) {
                 if page > 0 {
                     Button("Back") { dir = -1; withAnimation(.easeInOut) { page = max(0, page - 1) } }
                         .buttonStyle(.plain)
                         .foregroundStyle(.white.opacity(0.85))
-                        .pointerStyle(.link)
+                        .onHover { inside in
+                            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                        }
                 }
                 Button(page == pageCount - 1 ? "Cast Off ⚓" : "Next") {
                     if page == pageCount - 1 { finish() }

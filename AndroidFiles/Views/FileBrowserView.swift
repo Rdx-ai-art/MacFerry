@@ -1155,6 +1155,7 @@ struct FileListView: View {
                         .tag(entry.id)
                 }
             }
+            .scrollContentBackground(.hidden)
             .focusable()
         .focused($isListFocused)
         .onChange(of: model.selection) { _, newSel in
