@@ -3,94 +3,86 @@ import AppKit
 
 // MARK: - Spotlight model
 
-/// Where to place a spot's callout label relative to its highlight ring.
-enum LabelPos { case auto, above, below, right }
-
 /// A highlighted region on a screenshot, in normalized (0–1) coordinates.
+/// Order in the array == the number shown on the screenshot (1, 2, 3…).
 struct SpotlightShot: Identifiable {
     let id = UUID()
-    var rect: CGRect      // x, y, width, height as fractions of the image
-    var label: String
-    var labelPos: LabelPos = .auto
+    var rect: CGRect
 }
 
-/// Which bundled screenshot a step spotlights, plus its highlight regions.
 struct SpotlightSpec {
     var image: String
-    var aspect: CGFloat = 1.325   // screenshots are ~2176×1642
+    var aspect: CGFloat = 1.325   // app screenshots are ~2176×1642
     var spots: [SpotlightShot]
 }
 
 // MARK: - Step model
 
 struct OnboardingStep {
-    let symbol: String
     let title: String
-    let body: String
-    let bullets: [String]
+    let intro: String
     let accent: Color
     var spotlight: SpotlightSpec? = nil
+    var sideBySide: String? = nil        // extra screenshot shown beside the spotlight
+    var instructions: [String] = []      // numbered, matches spotlight.spots order
 }
 
 enum OnboardingContent {
     static let steps: [OnboardingStep] = [
-        .init(symbol: "cable.connector",
-              title: "Step 1 · Board the ferry",
-              body: "Plug your Android in over USB — it docks in the sidebar. Click it to open its storage.",
-              bullets: ["Your device appears here once connected",
-                        "Click the device to browse its storage",
-                        "Not docking? Hit Rescan"],
+        .init(title: "Step 1 · Board the ferry",
+              intro: "Plug your Android in over USB, then click it in the sidebar to open its storage.",
               accent: Color.accentColor,
               spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
-                  .init(rect: CGRect(x: 0.020, y: 0.085, width: 0.200, height: 0.050), label: "Your device", labelPos: .right),
-                  .init(rect: CGRect(x: 0.020, y: 0.240, width: 0.120, height: 0.050), label: "Rescan", labelPos: .right),
-              ])),
-        .init(symbol: "square.grid.2x2",
-              title: "Step 2 · Explore the cargo hold",
-              body: "Browse your phone's storage the way you'd expect — fast and familiar.",
-              bullets: ["Grid or list view, whichever suits the cargo",
-                        "Breadcrumbs + search to find anything instantly",
-                        "Sizes, dates, and types at a glance"],
+                  .init(rect: CGRect(x: 0.020, y: 0.085, width: 0.200, height: 0.050)),  // 1 device row
+                  .init(rect: CGRect(x: 0.020, y: 0.240, width: 0.120, height: 0.050)),  // 2 rescan
+              ]),
+              instructions: ["Your device docks here once connected",
+                              "Not showing up? Hit Rescan"]),
+        .init(title: "Step 2 · Explore the cargo hold",
+              intro: "Browse your phone's storage the way you'd expect — fast and familiar.",
               accent: .teal,
               spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
-                  .init(rect: CGRect(x: 0.240, y: 0.120, width: 0.740, height: 0.440), label: "Browse folders", labelPos: .below),
-                  .init(rect: CGRect(x: 0.240, y: 0.060, width: 0.740, height: 0.045), label: "Search", labelPos: .below),
-                  .init(rect: CGRect(x: 0.850, y: 0.012, width: 0.140, height: 0.045), label: "View · New · Refresh", labelPos: .above),
-              ])),
-        .init(symbol: "arrow.up.arrow.down.circle.fill",
-              title: "Step 3 · Ship the goods",
-              body: "Move files both directions — Mac to phone, phone to Mac — and watch them land.",
-              bullets: ["Drag files between Finder and your device",
-                        "Downloads land in a folder you choose",
-                        "Live progress lives in the Transfers panel"],
+                  .init(rect: CGRect(x: 0.240, y: 0.120, width: 0.740, height: 0.440)),  // 1 folder grid
+                  .init(rect: CGRect(x: 0.240, y: 0.060, width: 0.740, height: 0.045)),  // 2 search
+                  .init(rect: CGRect(x: 0.850, y: 0.012, width: 0.140, height: 0.045)),  // 3 toolbar
+              ]),
+              instructions: ["Browse folders in grid or list view",
+                              "Search to find anything instantly",
+                              "Switch view, create folders, refresh here"]),
+        .init(title: "Step 3 · Ship the goods",
+              intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.230, y: 0.730, width: 0.760, height: 0.170), label: "Live transfer progress"),
-                  .init(rect: CGRect(x: 0.260, y: 0.140, width: 0.260, height: 0.110), label: "Drag to send"),
-              ])),
-        .init(symbol: "sparkles",
-              title: "Step 4 · Tidy the deck",
-              body: "Keep your cargo in order without leaving the harbor.",
-              bullets: ["Rename, delete (with a safety net), new folders",
-                        "Set your download folder in Settings",
-                        "About + Help (⌘/) whenever you need a hand"],
+                  .init(rect: CGRect(x: 0.260, y: 0.140, width: 0.260, height: 0.110)),  // 1 drag files
+                  .init(rect: CGRect(x: 0.230, y: 0.730, width: 0.760, height: 0.170)),  // 2 transfers panel
+              ]),
+              sideBySide: "onboard_finder",
+              instructions: ["Drag files between the two windows",
+                              "Watch live progress in the Transfers panel"]),
+        .init(title: "Step 4 · Tidy the deck",
+              intro: "Keep your cargo in order; set your download folder in Settings.",
               accent: .purple,
               spotlight: SpotlightSpec(image: "onboard_dl_list", spots: [
-                  .init(rect: CGRect(x: 0.850, y: 0.012, width: 0.140, height: 0.045), label: "New folder · Refresh"),
-                  .init(rect: CGRect(x: 0.250, y: 0.130, width: 0.710, height: 0.090), label: "Rename · Delete"),
-              ])),
+                  .init(rect: CGRect(x: 0.850, y: 0.012, width: 0.140, height: 0.045)),  // 1 toolbar
+                  .init(rect: CGRect(x: 0.250, y: 0.130, width: 0.710, height: 0.090)),  // 2 file rows
+              ]),
+              instructions: ["Create folders & refresh here",
+                              "Rename or delete files (with a safety net)"]),
     ]
 }
 
+// MARK: - Easing helper
+
+@inline(__always) private func smooth(_ q: CGFloat) -> CGFloat { q * q * (3 - 2 * q) }
+
 // MARK: - Onboarding Carousel
 
-/// Full-window "board the ferry" intro: an animated welcome, spotlight
-/// screenshots of the real app per feature, and a finale.
 struct OnboardingView: View {
     let onFinish: () -> Void
 
-    @State private var page = 0
-    private let pageCount = OnboardingContent.steps.count + 2  // welcome + features + finale
+    @State private var page = UserDefaults.standard.integer(forKey: "MacFerryOnboardBootPage")
+    @State private var dir: CGFloat = 1   // +1 forward, −1 back (drives transition direction)
+    private let pageCount = OnboardingContent.steps.count + 2
 
     var body: some View {
         VStack(spacing: 0) {
@@ -127,8 +119,8 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .id(page)
         .transition(.asymmetric(
-            insertion: .move(edge: .trailing).combined(with: .opacity),
-            removal: .move(edge: .leading).combined(with: .opacity)))
+            insertion: .move(edge: dir > 0 ? .trailing : .leading).combined(with: .opacity),
+            removal: .move(edge: dir > 0 ? .leading : .trailing).combined(with: .opacity)))
         .animation(.easeInOut(duration: 0.35), value: page)
     }
 
@@ -138,13 +130,13 @@ struct OnboardingView: View {
             Spacer()
             HStack(spacing: 10) {
                 if page > 0 {
-                    Button("Back") { withAnimation(.easeInOut) { page -= 1 } }
+                    Button("Back") { dir = -1; withAnimation(.easeInOut) { page -= 1 } }
                         .buttonStyle(.plain)
                         .foregroundStyle(.white.opacity(0.85))
                 }
                 Button(page == pageCount - 1 ? "Cast Off ⚓" : "Next") {
                     if page == pageCount - 1 { finish() }
-                    else { withAnimation(.easeInOut) { page += 1 } }
+                    else { dir = 1; withAnimation(.easeInOut) { page += 1 } }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
@@ -154,9 +146,7 @@ struct OnboardingView: View {
         .padding(.bottom, 20)
     }
 
-    private func finish() {
-        onFinish()
-    }
+    private func finish() { onFinish() }
 
     private var oceanBackground: some View {
         LinearGradient(
@@ -167,13 +157,14 @@ struct OnboardingView: View {
     }
 }
 
-// MARK: - Spotlight Screenshot
+// MARK: - Numbered spotlight screenshot (fills the scene)
 
-/// A bundled screenshot with dimmed surroundings, punched highlight holes,
-/// pulsing accent rings, and auto-placed callout labels.
-struct SpotlightScreenshot: View {
+/// Screenshot maximized to the available space, dimmed except punched highlight
+/// holes, with numbered badges that light up one at a time (no text labels).
+struct SpotlightNumbered: View {
     let spec: SpotlightSpec
-    @State private var pulse = false
+    let accent: Color
+    @State private var start = Date()
 
     var body: some View {
         GeometryReader { geo in
@@ -188,9 +179,8 @@ struct SpotlightScreenshot: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
 
-                // Dim everything except the highlight holes.
                 Rectangle()
-                    .fill(.black.opacity(0.62))
+                    .fill(.black.opacity(0.55))
                     .frame(width: fitW, height: fitH)
                     .mask(
                         ZStack {
@@ -204,103 +194,135 @@ struct SpotlightScreenshot: View {
                         }
                     )
 
-                // Pulsing ring + label per spot.
-                ForEach(spec.spots) { s in
-                    let cx = s.rect.midX * fitW
-                    let cy = s.rect.midY * fitH
-                    let hw = s.rect.width * fitW
-                    let hh = s.rect.height * fitH
-
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(Color.accentColor, lineWidth: 2.5)
-                        .frame(width: hw, height: hh)
-                        .position(x: cx, y: cy)
-                        .shadow(color: Color.accentColor.opacity(0.9), radius: pulse ? 12 : 4)
-                        .scaleEffect(pulse ? 1.015 : 1.0)
-
-                    // Label placement: explicit, or auto (below near the top edge, else above).
-                    let pos: LabelPos = s.labelPos == .auto ? (s.rect.minY > 0.10 ? .above : .below) : s.labelPos
-                    let lx = pos == .right ? min(fitW - 70, cx + hw / 2 + 74) : min(max(cx, 70), fitW - 70)
-                    let ly = pos == .above ? max(16, cy - hh / 2 - 16)
-                             : (pos == .below ? min(fitH - 16, cy + hh / 2 + 16) : cy)
-                    Text(s.label)
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().stroke(Color.accentColor.opacity(0.6), lineWidth: 1))
-                        .position(x: lx, y: ly)
+                TimelineView(.animation) { tl in
+                    let n = max(1, spec.spots.count)
+                    let active = Int(tl.date.timeIntervalSince(start) / 1.4) % n
+                    ForEach(Array(spec.spots.enumerated()), id: \.offset) { i, s in
+                        NumberBadge(number: i + 1, active: i == active, accent: accent)
+                            .position(x: s.rect.midX * fitW, y: s.rect.midY * fitH)
+                    }
                 }
             }
             .frame(width: fitW, height: fitH)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+}
+
+/// Circular number badge; the active one glows and pulses.
+struct NumberBadge: View {
+    let number: Int
+    let active: Bool
+    let accent: Color
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(active ? accent : Color.black.opacity(0.55))
+                .frame(width: 30, height: 30)
+            Circle()
+                .stroke(accent.opacity(active ? 0.9 : 0.45), lineWidth: 2)
+                .frame(width: 30, height: 30)
+            Text("\(number)")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white)
+        }
+        .shadow(color: accent.opacity(active ? 0.9 : 0), radius: pulse && active ? 14 : 0)
+        .scaleEffect(active && pulse ? 1.12 : 1.0)
         .onAppear {
-            withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { pulse = true }
+            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { pulse = true }
         }
     }
 }
 
-// MARK: - Welcome Page (animated ferry)
+// MARK: - Welcome Page (animated ferry with extracted icons)
 
 private struct FerryWelcomePage: View {
-    @State private var sail = false
-    @State private var bob = false
-    @State private var waveShift = false
+    @State private var start = Date()
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             Spacer()
-            Text("Welcome aboard MacFerry!")
-                .font(.system(size: 34, weight: .bold))
-                .foregroundStyle(.white)
-            Text("Your ferry across the channel between Mac and Android —\nfiles shuttle over without the mounting drama.")
+            Text("Welcome aboard")
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.85))
-                .multilineTextAlignment(.center)
+            MacFerryWordmark(size: 44)          // "MacFerry" + ANDROID FILE TRANSFER tagline
 
-            ZStack {
-                Capsule().fill(.white.opacity(0.18)).frame(width: 340, height: 3)
-                HStack(spacing: 0) {
-                    CharacterBadge(emoji: "🍎", label: "Mac")
-                    Spacer()
-                    CharacterBadge(emoji: "🤖", label: "Android")
-                }
-                .frame(width: 380)
+            VoyageRow(start: start)
+                .frame(height: 150)
+                .padding(.top, 6)
 
-                Text("⛴️")
-                    .font(.system(size: 54))
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
-                    .offset(x: sail ? 160 : -160, y: bob ? -7 : 7)
-            }
-            .frame(height: 130)
-            .padding(.top, 8)
-
-            WaveStrip(shift: waveShift).frame(height: 40)
+            WaveStrip().frame(height: 36)
             Spacer()
         }
         .padding(.horizontal, 40)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) { sail = true }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { bob = true }
-            withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) { waveShift = true }
+    }
+}
+
+/// Mac (left) ⇄ boat ⇄ Android (right). The boat dwells at each port, sails
+/// across, flips to face its return direction, and loops.
+private struct VoyageRow: View {
+    let start: Date
+
+    var body: some View {
+        GeometryReader { geo in
+            let W = geo.size.width
+            let xL = -W * 0.30
+            let xR = W * 0.30
+            // cycle: dwell-L 0.9 · sail-R 2.3 · dwell-R 0.9 · sail-L 2.3  = 6.4s
+            TimelineView(.animation) { tl in
+                let p = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: 6.4)
+                let seg = p < 0.9 ? 0 : (p < 3.2 ? 1 : (p < 4.1 ? 2 : 3))
+                let x = seg == 0 ? xL
+                      : seg == 1 ? xL + (xR - xL) * smooth((p - 0.9) / 2.3)
+                      : seg == 2 ? xR
+                      : xR + (xL - xR) * smooth((p - 4.1) / 2.3)
+                let flip: CGFloat = seg >= 2 ? -1 : 1
+
+                ZStack {
+                    Capsule().fill(.white.opacity(0.16)).frame(width: W * 0.66, height: 3)
+
+                    HStack {
+                        PortIcon(image: "onboard_mac", label: "Mac")
+                        Spacer()
+                        PortIcon(image: "onboard_android", label: "Android")
+                    }
+                    .frame(width: W * 0.72)
+
+                    Image("onboard_boat")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 130)
+                        .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+                        .offset(x: x, y: -6)
+                        .scaleEffect(x: flip)
+                }
+                .frame(width: W, height: geo.size.height)
+            }
         }
     }
 }
 
-private struct CharacterBadge: View {
-    let emoji: String
+private struct PortIcon: View {
+    let image: String
     let label: String
     var body: some View {
         VStack(spacing: 6) {
-            Text(emoji).font(.system(size: 56))
-            Text(label).font(.headline).foregroundStyle(.white.opacity(0.9))
+            Image(image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 84, height: 84)
+                .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+            Text(label)
+                .font(.headline)
+                .foregroundStyle(.white.opacity(0.9))
         }
     }
 }
 
 private struct WaveStrip: View {
-    let shift: Bool
+    @State private var shift = false
     var body: some View {
         GeometryReader { geo in
             HStack(spacing: 0) {
@@ -309,17 +331,20 @@ private struct WaveStrip: View {
             .offset(x: shift ? -geo.size.width / 6 : 0)
         }
         .clipped()
+        .onAppear {
+            withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) { shift = true }
+        }
     }
 }
 
 private struct WaveCrest: View {
     var body: some View {
         Path { p in
-            p.move(to: CGPoint(x: 0, y: 20))
-            p.addCurve(to: CGPoint(x: 60, y: 20), control1: CGPoint(x: 15, y: 8), control2: CGPoint(x: 45, y: 8))
-            p.addCurve(to: CGPoint(x: 120, y: 20), control1: CGPoint(x: 75, y: 32), control2: CGPoint(x: 105, y: 32))
+            p.move(to: CGPoint(x: 0, y: 18))
+            p.addCurve(to: CGPoint(x: 60, y: 18), control1: CGPoint(x: 15, y: 6), control2: CGPoint(x: 45, y: 6))
+            p.addCurve(to: CGPoint(x: 120, y: 18), control1: CGPoint(x: 75, y: 30), control2: CGPoint(x: 105, y: 30))
         }
-        .stroke(.white.opacity(0.25), lineWidth: 3)
+        .stroke(.white.opacity(0.22), lineWidth: 3)
     }
 }
 
@@ -330,49 +355,95 @@ private struct FeaturePage: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if let spec = step.spotlight {
-                SpotlightScreenshot(spec: spec)
-                    .frame(maxHeight: 320)
-                    .padding(.top, 2)
-            } else {
-                illustrationBadge
-            }
-
             Text(step.title)
-                .font(.system(size: 23, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(.white)
-            Text(step.body)
+            Text(step.intro)
                 .font(.callout)
                 .foregroundStyle(.white.opacity(0.85))
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 540)
+                .frame(maxWidth: 560)
 
-            HStack(alignment: .top, spacing: 24) {
-                ForEach(step.bullets, id: \.self) { bullet in
-                    HStack(alignment: .top, spacing: 7) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(step.accent)
-                        Text(bullet).font(.callout).foregroundStyle(.white.opacity(0.92))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if let spec = step.spotlight {
+                if let side = step.sideBySide {
+                    TransferVoyage(spec: spec, sideImage: side, accent: step.accent)
+                } else {
+                    SpotlightNumbered(spec: spec, accent: step.accent)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 6)
+
+            NumberedInstructions(instructions: step.instructions, accent: step.accent)
         }
         .padding(.horizontal, 32)
+        .padding(.bottom, 4)
     }
+}
 
-    private var illustrationBadge: some View {
-        ZStack {
-            Circle().fill(step.accent.opacity(0.22)).frame(width: 120, height: 120)
-            Circle().stroke(step.accent.opacity(0.5), lineWidth: 2).frame(width: 120, height: 120)
-            Image(systemName: step.symbol)
-                .font(.system(size: 50, weight: .medium))
-                .foregroundStyle(step.accent)
-                .symbolRenderingMode(.hierarchical)
+/// Step 3: MacFerry + Finder side by side, with the file-laden ferry gliding
+/// between them (dwelling + flipping like the welcome voyage).
+private struct TransferVoyage: View {
+    let spec: SpotlightSpec
+    let sideImage: String
+    let accent: Color
+    @State private var start = Date()
+
+    var body: some View {
+        GeometryReader { geo in
+            let W = geo.size.width
+            TimelineView(.animation) { tl in
+                let p = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: 6.0)
+                let xL = -W * 0.24
+                let xR = W * 0.24
+                let seg = p < 0.8 ? 0 : (p < 2.8 ? 1 : (p < 3.6 ? 2 : 3))
+                let x = seg == 0 ? xL
+                      : seg == 1 ? xL + (xR - xL) * smooth((p - 0.8) / 2.0)
+                      : seg == 2 ? xR
+                      : xR + (xL - xR) * smooth((p - 3.6) / 2.0)
+                let flip: CGFloat = seg >= 2 ? -1 : 1
+
+                ZStack {
+                    HStack(spacing: 16) {
+                        SpotlightNumbered(spec: spec, accent: accent)
+                        Image(sideImage)
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+                    }
+                    .frame(width: W, height: geo.size.height)
+
+                    Image("onboard_boat")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 96)
+                        .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+                        .offset(x: x, y: geo.size.height * 0.18)
+                        .scaleEffect(x: flip)
+                }
+            }
         }
-        .shadow(color: step.accent.opacity(0.35), radius: 18, y: 6)
-        .padding(.top, 20)
+    }
+}
+
+/// Numbered instruction list mirroring the on-screenshot badge numbers.
+private struct NumberedInstructions: View {
+    let instructions: [String]
+    let accent: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ForEach(Array(instructions.enumerated()), id: \.offset) { i, text in
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle().fill(accent).frame(width: 22, height: 22)
+                        Text("\(i + 1)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                    }
+                    Text(text).font(.callout).foregroundStyle(.white.opacity(0.92))
+                }
+            }
+        }
+        .padding(.horizontal, 48)
+        .padding(.top, 2)
     }
 }
 
@@ -382,19 +453,23 @@ private struct FinalePage: View {
     @State private var pulse = false
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 18) {
             Spacer()
-            Text("⚓").font(.system(size: 72))
+            Text("⚓").font(.system(size: 68))
                 .scaleEffect(pulse ? 1.08 : 0.96)
                 .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
             Text("You're all set — cast off!")
                 .font(.system(size: 32, weight: .bold))
                 .foregroundStyle(.white)
-            Text("That's the whole voyage.\nBon voyage with MacFerry. 🍎 ⇄ 🤖")
+            Text("That's the whole voyage. Bon voyage with MacFerry. 🍎 ⇄ 🤖")
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.85))
                 .multilineTextAlignment(.center)
             Spacer()
+            Text("You can replay this tour anytime from Settings → Show Tutorial.")
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.65))
+                .padding(.bottom, 8)
         }
         .onAppear {
             withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { pulse = true }
