@@ -66,20 +66,14 @@ enum OnboardingContent {
               intro: "Keep your cargo in order; set your download folder in Settings.",
               accent: .purple,
               panes: [
-                  SpotlightSpec(image: "onboard_dl_list", spots: [
-                      .init(rect: CGRect(x: 0.855, y: 0.012, width: 0.135, height: 0.042), badgePos: .left),  // 1 toolbar
-                      .init(rect: CGRect(x: 0.230, y: 0.110, width: 0.760, height: 0.105), badgePos: .below), // 2 rows
-                  ]),
                   SpotlightSpec(image: "onboard_rename", spots: [
-                      .init(rect: CGRect(x: 0.390, y: 0.190, width: 0.160, height: 0.150), badgePos: .right), // 3 context menu
+                      .init(rect: CGRect(x: 0.390, y: 0.190, width: 0.160, height: 0.150), badgePos: .right), // 1 context menu
                   ]),
                   SpotlightSpec(image: "onboard_settings", spots: [
-                      .init(rect: CGRect(x: 0.350, y: 0.500, width: 0.430, height: 0.100), badgePos: .left),  // 4 download loc
+                      .init(rect: CGRect(x: 0.350, y: 0.500, width: 0.430, height: 0.100), badgePos: .left),  // 2 download loc
                   ]),
               ],
-              instructions: ["Create folders & refresh from the toolbar",
-                              "Right-click a file to rename or delete (with confirmation)",
-                              "Pick Rename… or Delete from the menu",
+              instructions: ["Right-click a file to rename or delete (with confirmation)",
                               "Set your download folder in Settings"]),
     ]
 }
@@ -250,7 +244,7 @@ struct SpotlightOverlay: View {
                         let hh = s.rect.height * H
 
                         RoundedRectangle(cornerRadius: 10)
-                            .stroke(accent.opacity(i == active ? 0.95 : 0.35), lineWidth: i == active ? 3 : 1.5)
+                            .stroke(accent.opacity(i == active ? 0.95 : 0.35), lineWidth: i == active ? 2 : 1)
                             .frame(width: hw, height: hh)
                             .position(x: cx, y: cy)
                             .shadow(color: accent.opacity(i == active ? 0.75 : 0), radius: i == active ? 6 + 8 * glow : 0)
@@ -336,7 +330,7 @@ private struct VoyageRow: View {
                         PortIcon(image: "onboard_android", label: "Android")
                     }
                     .frame(width: W * 0.72)
-                    BoatGlyph(width: 130, x: x, y: -6, flip: flip)
+                    BoatGlyph(width: 130, x: x, y: -6, flip: flip, showCursor: false)
                 }
                 .frame(width: W, height: geo.size.height)
             }
@@ -349,6 +343,7 @@ private struct BoatGlyph: View {
     let x: CGFloat
     let y: CGFloat
     let flip: CGFloat
+    var showCursor: Bool = true
 
     var body: some View {
         ZStack {
@@ -357,11 +352,13 @@ private struct BoatGlyph: View {
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                 .scaleEffect(x: flip)
                 .animation(.easeInOut(duration: 0.45), value: flip)
-            Image(systemName: "cursorarrow")
-                .font(.system(size: 20))
-                .foregroundStyle(.white.opacity(0.9))
-                .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
-                .offset(x: flip > 0 ? width * 0.42 : -width * 0.42, y: -width * 0.30)
+            if showCursor {
+                Image(systemName: "cursorarrow")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                    .offset(x: flip > 0 ? width * 0.42 : -width * 0.42, y: -width * 0.30)
+            }
         }
         .offset(x: x, y: y)
     }
@@ -559,9 +556,6 @@ private struct ProgressDots: View {
 struct WindowChromeHider: NSViewRepresentable {
     let active: Bool
 
-    final class Coord { var savedToolbar: NSToolbar? }
-    func makeCoordinator() -> Coord { Coord() }
-
     func makeNSView(context: Context) -> NSView { NSView() }
     func updateNSView(_ nsView: NSView, context: Context) {
         func attempt(_ tries: Int) {
@@ -570,25 +564,13 @@ struct WindowChromeHider: NSViewRepresentable {
                     if tries > 0 { attempt(tries - 1) }
                     return
                 }
-                if active {
-                    w.styleMask.insert(.fullSizeContentView)
-                    w.titlebarAppearsTransparent = true
-                    w.titleVisibility = .hidden
-                    w.backgroundColor = NSColor(srgbRed: 0.04, green: 0.16, blue: 0.32, alpha: 1)
-                    if w.toolbar != nil && context.coordinator.savedToolbar == nil {
-                        context.coordinator.savedToolbar = w.toolbar
-                        w.toolbar = nil
-                    }
-                } else {
-                    w.styleMask.remove(.fullSizeContentView)
-                    w.backgroundColor = NSColor.windowBackgroundColor
-                    w.titleVisibility = .visible
-                    w.titlebarAppearsTransparent = false
-                    if let saved = context.coordinator.savedToolbar {
-                        w.toolbar = saved
-                        context.coordinator.savedToolbar = nil
-                    }
-                }
+                // Permanent transparent full-size title bar: content (and the
+                // onboarding ocean) draws under it; the unified toolbar is left
+                // untouched so its layout never gets rearranged.
+                w.styleMask.insert(.fullSizeContentView)
+                w.titlebarAppearsTransparent = true
+                w.titleVisibility = .hidden
+                w.backgroundColor = NSColor(srgbRed: 0.04, green: 0.16, blue: 0.32, alpha: 1)
             }
         }
         attempt(12)

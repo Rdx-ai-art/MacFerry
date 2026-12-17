@@ -98,8 +98,7 @@ struct ContentView: View {
         }
         }
         .animation(.easeInOut(duration: 0.4), value: model.hasSeenOnboarding)
-        .modifier(ToolbarHider(hide: !model.hasSeenOnboarding))
-        .background(WindowChromeHider(active: !model.hasSeenOnboarding))
+        .background(WindowChromeHider(active: false))
     }
 }
 
