@@ -91,25 +91,11 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            headerRow
             pager
             footerRow
         }
         .frame(minWidth: 680, maxWidth: .infinity, minHeight: 540, maxHeight: .infinity)
         .background(oceanBackground)
-    }
-
-    private var headerRow: some View {
-        HStack {
-            Spacer()
-            Button("Skip") { finish() }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white.opacity(0.75))
-                .font(.callout)
-                .pointerStyle(.link)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
     }
 
     private var pager: some View {
@@ -131,6 +117,11 @@ struct OnboardingView: View {
     private var footerRow: some View {
         HStack {
             ProgressDots(total: pageCount, current: page)
+            Button("Skip") { finish() }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.75))
+                .font(.callout)
+                .pointerStyle(.link)
             Spacer()
             HStack(spacing: 10) {
                 if page > 0 {

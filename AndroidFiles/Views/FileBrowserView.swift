@@ -492,9 +492,9 @@ struct FileBrowserView: View {
         @Bindable var model = model
         
         VStack(spacing: 0) {
-            // Search bar — a compact field aligned with the list's left
-            // edge (same 10 pt inset as the rows and the column header),
-            // not a full-bleed material band.
+            // Search bar — only when a device is connected (otherwise the
+            // empty state owns the pane and a stray field leaks text cursors).
+            if model.connectedDevice != nil {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
@@ -523,6 +523,7 @@ struct FileBrowserView: View {
             .padding(.horizontal, 10)
             .padding(.top, 8)
             .padding(.bottom, 6)
+            }
             
             // Content area
             Group {
