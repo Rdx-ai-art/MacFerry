@@ -56,11 +56,11 @@ enum OnboardingContent {
               intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.263, y: 0.150, width: 0.162, height: 0.113), badgePos: .below),
-                  .init(rect: CGRect(x: 0.240, y: 0.735, width: 0.750, height: 0.135), badgePos: .above),
+                  .init(rect: CGRect(x: 0.255, y: 0.245, width: 0.160, height: 0.155), badgePos: .right),  // 1 context menu
+                  .init(rect: CGRect(x: 0.225, y: 0.740, width: 0.775, height: 0.250), badgePos: .above),  // 2 transfers panel
               ]),
               sideBySide: "onboard_finder",
-              instructions: ["Double-click a file — or right-click → Download — to save it to your set folder",
+              instructions: ["Right-click a file and pick Download — or double-click it — to save it to your set folder",
                               "Drag files between the two windows and watch live progress in the Transfers panel"]),
         .init(title: "Step 4 · Tidy the deck",
               intro: "Keep your cargo in order; set your download folder in Settings.",
@@ -195,8 +195,16 @@ struct SpotlightCanvas: View {
     @ViewBuilder private var alternateLayer: some View {
         if let alt = spec.altImage {
             TimelineView(.animation) { tl in
-                let vc = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: 6.0)
-                let op: Double = vc < 2.6 ? 0 : (vc < 3.2 ? Double((vc - 2.6) / 0.6) : (vc < 5.6 ? 1 : 1 - Double((vc - 5.6) / 0.4)))
+                // Crossfade is tied to the spotlight cycle so the grid/list switch
+                // happens while the view-toggle icon is highlighted, and stays put
+                // while search is highlighted.
+                let period = CGFloat(2.6 * Double(max(1, spec.spots.count)))
+                let pf = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: period) / period
+                let op: Double = pf < 0.08 ? 1 - Double(smooth(pf / 0.08))
+                              : pf < 0.23 ? 0
+                              : pf < 0.38 ? Double(smooth((pf - 0.23) / 0.15))
+                              : pf < 0.92 ? 1
+                              : 1 - Double(smooth((pf - 0.92) / 0.08))
                 Image(alt)
                     .resizable()
                     .scaledToFit()
