@@ -100,6 +100,10 @@ struct SettingsView: View {
             Section {
                 Button("Show Tutorial…") {
                     model.restartOnboarding()
+                    // Close the Settings window so it doesn't overlap the tour.
+                    for w in NSApp.windows where w.title.localizedCaseInsensitiveContains("Settings") {
+                        w.close()
+                    }
                     // Surface the tour on the main window and bring it forward.
                     if let main = NSApp.windows.first(where: { $0.title == "MacFerry" && $0.isVisible }) {
                         main.makeKeyAndOrderFront(nil)
