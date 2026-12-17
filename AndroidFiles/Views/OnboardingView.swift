@@ -56,7 +56,7 @@ enum OnboardingContent {
               intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.240, y: 0.120, width: 0.180, height: 0.280), badgePos: .right),  // 1 tiles + context menu
+                  .init(rect: CGRect(x: 0.242, y: 0.120, width: 0.205, height: 0.280), badgePos: .right),  // 1 tiles + context menu
                   .init(rect: CGRect(x: 0.225, y: 0.740, width: 0.775, height: 0.250), badgePos: .above),  // 2 transfers panel
               ]),
               sideBySide: "onboard_finder",
@@ -198,7 +198,7 @@ struct SpotlightCanvas: View {
                 // Crossfade is tied to the spotlight cycle so the grid/list switch
                 // happens while the view-toggle icon is highlighted, and stays put
                 // while search is highlighted.
-                let period = CGFloat(2.6 * Double(max(1, spec.spots.count)))
+                let period = CGFloat(4.0 * Double(max(1, spec.spots.count)))
                 let pf = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: period) / period
                 let op: Double = pf < 0.12 ? 0
                               : pf < 0.30 ? Double(smooth((pf - 0.12) / 0.18))
@@ -242,7 +242,7 @@ struct SpotlightOverlay: View {
                 TimelineView(.animation) { tl in
                     let t = tl.date.timeIntervalSince(start)
                     let n = max(1, spec.spots.count)
-                    let active = Int(t / 2.6) % n
+                    let active = Int(t / 4.0) % n
                     let glow = 0.5 + 0.5 * sin(2 * .pi * t / 1.1)
                     let shimmer = 0.5 + 0.5 * sin(2 * .pi * t / 2.4)   // slow breathing glow
                     ForEach(Array(spec.spots.enumerated()), id: \.offset) { i, s in
