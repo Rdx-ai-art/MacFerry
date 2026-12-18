@@ -369,6 +369,8 @@ struct HelpSheet: View {
             }
         }
         .frame(width: 480, height: 560)
+        .preferredColorScheme(.dark)
+        .background(FerryPalette.panelDark)
     }
 
     private func sectionHeader(_ text: String) -> some View {

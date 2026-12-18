@@ -5,6 +5,9 @@ import AppKit
 /// translucent content (grid mode, sidebar) for a cohesive look.
 enum FerryPalette {
     static let navy = Color(red: 0.04, green: 0.16, blue: 0.32)
+    /// Slightly deeper navy for auxiliary surfaces (About / Settings / Help)
+    /// so they read as a distinct, calmer layer under the main window tone.
+    static let panelDark = Color(red: 0.025, green: 0.11, blue: 0.23)
 }
 
 // MARK: - Spotlight model

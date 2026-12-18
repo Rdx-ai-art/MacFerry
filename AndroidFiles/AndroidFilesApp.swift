@@ -151,6 +151,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(FerryPalette.panelDark)
+        .preferredColorScheme(.dark)
         .frame(width: 520)
         .padding()
     }

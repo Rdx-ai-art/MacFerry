@@ -71,7 +71,7 @@ struct AboutView: View {
                     .foregroundStyle(.secondary)
                 Text(copyright)
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
             .padding(.top, 20)
 
@@ -163,6 +163,8 @@ struct AboutView: View {
             }
         }
         .frame(width: 400)
+        .preferredColorScheme(.dark)
+        .background(FerryPalette.panelDark)
         .task { await loadGitHub() }
     }
 
@@ -260,6 +262,7 @@ enum AboutWindowPresenter {
             let w = NSWindow(contentViewController: hosting)
             w.styleMask = [.titled, .closable]
             w.title = "About MacFerry"
+            w.backgroundColor = NSColor(FerryPalette.panelDark)
             w.isReleasedWhenClosed = false
             w.setContentSize(hosting.view.fittingSize)
             w.center()
