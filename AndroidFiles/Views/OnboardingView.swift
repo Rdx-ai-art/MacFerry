@@ -441,34 +441,37 @@ private struct FeaturePage: View {
     let step: OnboardingStep
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 2) {
             Text(step.title).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
             Text(step.intro).font(.callout).foregroundStyle(.white.opacity(0.85))
                 .multilineTextAlignment(.center).frame(maxWidth: 560)
 
             if let panes = step.panes {
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     ForEach(Array(panes.enumerated()), id: \.offset) { i, spec in
                         SpotlightCanvas(spec: spec, accent: step.accent, start: Date(),
-                                         numberStart: numberOffset(panes, i), fill: true)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                         numberStart: numberOffset(panes, i))
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity)
             } else if let spec = step.spotlight {
                 if let side = step.sideBySide {
                     TransferVoyage(spec: spec, sideImage: side, accent: step.accent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(3.2, contentMode: .fit)
                 } else {
                     SpotlightNumbered(spec: spec, accent: step.accent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity)
                 }
             }
 
             NumberedInstructions(instructions: step.instructions, accent: step.accent)
+                .padding(.bottom, 4)
         }
         .padding(.horizontal, 24)
+        .padding(.top, 4)
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -502,9 +505,9 @@ private struct TransferVoyage: View {
                 let flip: CGFloat = seg >= 2 ? -1 : 1
 
                 ZStack {
-                    HStack(spacing: 16) {
-                        SpotlightCanvas(spec: spec, accent: accent, start: start, fill: true)
-                        Image(sideImage).resizable().scaledToFill()
+                    HStack(spacing: 10) {
+                        SpotlightCanvas(spec: spec, accent: accent, start: start)
+                        Image(sideImage).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
                     }
