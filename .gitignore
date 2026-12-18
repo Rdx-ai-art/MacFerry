@@ -12,3 +12,6 @@ build/
 # Xcode user-specific state
 xcuserdata/
 *.xcuserstate
+# Local-only artifacts
+icons/
+dist/
