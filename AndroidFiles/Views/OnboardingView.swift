@@ -87,7 +87,7 @@ enum OnboardingContent {
               intro: "Browse your phone's storage the way you'd expect — fast and familiar.",
               accent: .teal,
               spotlight: SpotlightSpec(image: "onboard_step2_grid", spots: [
-                  .init(rect: CGRect(x: 0.866, y: 0.018, width: 0.020, height: 0.025), badgePos: .left),   // 1 view toggle
+                  .init(rect: CGRect(x: 0.858, y: 0.010, width: 0.036, height: 0.038), badgePos: .left),   // 1 view toggle
                   .init(rect: CGRect(x: 0.205, y: 0.072, width: 0.780, height: 0.030), badgePos: .right), // 2 search
               ], cycle: [
                   CycleSeg(image: nil, spot: 0),                        // grid, toggle highlighted
@@ -100,7 +100,7 @@ enum OnboardingContent {
               intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.207, y: 0.128, width: 0.181, height: 0.274), badgePos: .right),  // 1 tiles + context menu
+                  .init(rect: CGRect(x: 0.207, y: 0.128, width: 0.215, height: 0.274), badgePos: .right),  // 1 tiles + context menu
                   .init(rect: CGRect(x: 0.195, y: 0.740, width: 0.805, height: 0.142), badgePos: .above),  // 2 transfers panel
               ]),
               sideBySide: "onboard_finder",
@@ -111,7 +111,7 @@ enum OnboardingContent {
               accent: .purple,
               panes: [
                   SpotlightSpec(image: "onboard_rename", spots: [
-                      .init(rect: CGRect(x: 0.375, y: 0.242, width: 0.143, height: 0.160), badgePos: .right), // 1 context menu
+                      .init(rect: CGRect(x: 0.375, y: 0.242, width: 0.175, height: 0.160), badgePos: .right), // 1 context menu
                   ]),
                   SpotlightSpec(image: "onboard_settings", spots: [
                       .init(rect: CGRect(x: 0.345, y: 0.689, width: 0.435, height: 0.100), badgePos: .left),  // 2 download loc
@@ -253,7 +253,7 @@ struct SpotlightCanvas: View {
     /// the base image. Replaces the old two-image altImage crossfade.
     @ViewBuilder private var cycleLayer: some View {
         let segs: [CycleSeg] = spec.cycle.isEmpty
-            ? spec.spots.map { _ in CycleSeg(image: nil, spot: 0) }
+            ? spec.spots.enumerated().map { CycleSeg(image: nil, spot: $0.offset) }
             : spec.cycle
         let n = max(1, segs.count)
         TimelineView(.animation) { tl in
@@ -316,7 +316,7 @@ struct SpotlightOverlay: View {
                 TimelineView(.animation) { tl in
                     let t = tl.date.timeIntervalSince(start)
                     let segs = spec.cycle.isEmpty
-                        ? spec.spots.map { _ in CycleSeg(image: nil, spot: 0) }
+                        ? spec.spots.enumerated().map { CycleSeg(image: nil, spot: $0.offset) }
                         : spec.cycle
                     let n = max(1, segs.count)
                     let activeIdx = Int(t / 4.0) % n
