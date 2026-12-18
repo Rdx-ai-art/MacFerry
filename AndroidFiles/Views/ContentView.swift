@@ -101,13 +101,10 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.4), value: model.hasSeenOnboarding)
         .background(WindowChromeHider(active: !model.hasSeenOnboarding))
         // Hairline separating the toolbar band from the content panes.
-        // Hidden during the tutorial so it doesn't slice across the ocean.
         .safeAreaInset(edge: .top) {
-            if model.hasSeenOnboarding {
-                Rectangle()
-                    .fill(Color.white.opacity(0.10))
-                    .frame(height: 1)
-            }
+            Rectangle()
+                .fill(Color.white.opacity(0.10))
+                .frame(height: 1)
         }
     }
 }
