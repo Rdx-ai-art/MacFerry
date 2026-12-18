@@ -154,6 +154,8 @@ private struct SidebarBrand: View {
         }
         .padding(.top, 10)
         .padding(.bottom, 12)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(isPresented: $showHelp) {
             HelpSheet()
         }

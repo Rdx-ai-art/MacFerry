@@ -13,7 +13,7 @@ struct ContentView: View {
         ZStack {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 252, ideal: 266, max: 340)
+                .navigationSplitViewColumnWidth(216)
                 .scrollContentBackground(.hidden)
                 .background(FerryPalette.navy)
         } detail: {
