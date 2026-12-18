@@ -35,6 +35,17 @@ final class AppModel {
     /// Re-opens the welcome tour on demand (Settings → Show Tutorial).
     func restartOnboarding() { hasSeenOnboarding = false }
     
+    // MARK: - Updates
+    
+    /// GitHub-release updater shared by the sidebar banner and Settings sheet.
+    let updateChecker = UpdateChecker()
+    
+    /// Auto-check on launch, ON by default.
+    var updatesAutoCheck: Bool {
+        get { UserDefaults.standard.object(forKey: "MacFerryUpdatesAutoCheck") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "MacFerryUpdatesAutoCheck") }
+    }
+    
     // MARK: - File Browser State
     
     /// Currently selected storage ID.

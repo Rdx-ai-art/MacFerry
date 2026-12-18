@@ -117,6 +117,23 @@ struct SettingsView: View {
             }
             
             Section {
+                Toggle("Check for updates automatically", isOn: Binding(
+                    get: { model.updatesAutoCheck },
+                    set: { model.updatesAutoCheck = $0 }
+                ))
+                HStack {
+                    Button("Check for Updates Now") { model.updateChecker.check(manual: true) }
+                    Text(updateStatusText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("MacFerry checks GitHub Releases for newer builds.")
+            }
+            
+            Section {
                 LabeledContent("Save downloads to") {
                     Text(model.downloadDirectory.path)
                         .textSelection(.enabled)
@@ -154,5 +171,14 @@ struct SettingsView: View {
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
         model.setDownloadDirectory(downloads)
+    }
+    
+    private var updateStatusText: String {
+        switch model.updateChecker.state {
+        case .idle, .checking: return "Checking…"
+        case .upToDate: return "Up to date."
+        case .available(let r): return "v\(r.version) available."
+        case .failed(let m): return m
+        }
     }
 }

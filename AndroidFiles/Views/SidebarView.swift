@@ -9,6 +9,9 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             // Breathing room below the toolbar divider before "Devices".
             Color.clear.frame(height: 10)
+            if model.updateChecker.isUpdateAvailable {
+                UpdateBanner()
+            }
             List(selection: Binding(
                 get: { model.selectedStorageId },
                 set: { newValue in
@@ -255,6 +258,42 @@ struct StorageRow: View {
 }
 
 // MARK: - Help Sheet
+
+/// Accent banner shown in the sidebar when a newer release exists; tapping
+/// opens the changelog sheet.
+private struct UpdateBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.updateChecker.shouldOpenSheet = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.app.fill")
+                    .foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Update available")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                    if case let .available(r) = model.updateChecker.state {
+                        Text("v\(r.version) · tap for changelog")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            .padding(10)
+            .background(Color.accentColor.opacity(0.9), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+    }
+}
 
 /// Help sheet: keyboard shortcuts + a quick guide to every feature.
 /// Opened from the help button at the bottom of the sidebar.

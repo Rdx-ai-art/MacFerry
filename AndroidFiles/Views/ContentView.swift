@@ -106,6 +106,20 @@ struct ContentView: View {
                 .fill(Color.white.opacity(0.10))
                 .frame(height: 1)
         }
+        // Update changelog sheet lives at the window root so it always presents.
+        .sheet(isPresented: Binding(
+            get: { model.updateChecker.shouldOpenSheet },
+            set: { model.updateChecker.shouldOpenSheet = $0 }
+        )) {
+            UpdateSheet()
+        }
+        .onAppear {
+            if model.updatesAutoCheck { model.updateChecker.check() }
+            // Test hook: force the changelog sheet open on launch.
+            if UserDefaults.standard.bool(forKey: "MacFerryForceUpdateSheet") {
+                model.updateChecker.shouldOpenSheet = true
+            }
+        }
     }
 }
 
