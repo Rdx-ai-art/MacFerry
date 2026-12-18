@@ -294,6 +294,7 @@ private struct UpdateBanner: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 10)
         .padding(.top, 6)
+        .padding(.bottom, 14)
     }
 }
 
