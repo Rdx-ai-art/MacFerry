@@ -48,6 +48,16 @@ struct SpotlightSpec {
     /// Per-spot screenshot overrides, parallel to `spots` (nil = base image).
     /// Lets a step show a different capture while a given spot is highlighted.
     var spotImages: [String?] = []
+    /// Explicit display cycle: each entry shows one screenshot for a fixed
+    /// dwell and highlights the referenced spot. Overrides spotImages/spots
+    /// cadence when non-empty.
+    var cycle: [CycleSeg] = []
+}
+
+/// One fixed-duration segment of a step's screenshot cycle.
+struct CycleSeg {
+    var image: String?   // nil = the spec's base image
+    var spot: Int        // which spotlight shot is highlighted during it
 }
 
 // MARK: - Step model
@@ -68,8 +78,8 @@ enum OnboardingContent {
               intro: "Plug your Android in over USB, then click it in the sidebar to open its storage.",
               accent: Color.accentColor,
               spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
-                  .init(rect: CGRect(x: 0.010, y: 0.086, width: 0.095, height: 0.048), badgePos: .right),
-                  .init(rect: CGRect(x: 0.010, y: 0.252, width: 0.092, height: 0.034), badgePos: .below),
+                  .init(rect: CGRect(x: 0.010, y: 0.105, width: 0.170, height: 0.070), badgePos: .right),
+                  .init(rect: CGRect(x: 0.012, y: 0.265, width: 0.093, height: 0.035), badgePos: .below),
               ]),
               instructions: ["Your device docks here once connected",
                               "Not showing up? Hit Rescan"]),
@@ -77,17 +87,21 @@ enum OnboardingContent {
               intro: "Browse your phone's storage the way you'd expect — fast and familiar.",
               accent: .teal,
               spotlight: SpotlightSpec(image: "onboard_step2_grid", spots: [
-                  .init(rect: CGRect(x: 0.862, y: 0.012, width: 0.030, height: 0.028), badgePos: .left),   // 1 view toggle
-                  .init(rect: CGRect(x: 0.230, y: 0.062, width: 0.600, height: 0.042), badgePos: .right), // 2 search
-              ], spotImages: ["onboard_root_list", "onboard_step2_search"]),
+                  .init(rect: CGRect(x: 0.866, y: 0.018, width: 0.020, height: 0.025), badgePos: .left),   // 1 view toggle
+                  .init(rect: CGRect(x: 0.205, y: 0.072, width: 0.780, height: 0.030), badgePos: .right), // 2 search
+              ], cycle: [
+                  CycleSeg(image: nil, spot: 0),                        // grid, toggle highlighted
+                  CycleSeg(image: "onboard_root_list", spot: 0),         // list, toggle highlighted
+                  CycleSeg(image: "onboard_step2_search", spot: 1),      // search capture, search highlighted
+              ]),
               instructions: ["Switch between grid and list view",
                               "Search to find anything instantly in the current directory"]),
         .init(title: "Step 3 · Ship the goods",
               intro: "Move files both directions — Mac ⇄ phone — and watch them land.",
               accent: .green,
               spotlight: SpotlightSpec(image: "onboard_dl_grid", spots: [
-                  .init(rect: CGRect(x: 0.242, y: 0.120, width: 0.205, height: 0.280), badgePos: .right),  // 1 tiles + context menu
-                  .init(rect: CGRect(x: 0.225, y: 0.740, width: 0.775, height: 0.250), badgePos: .above),  // 2 transfers panel
+                  .init(rect: CGRect(x: 0.207, y: 0.128, width: 0.181, height: 0.274), badgePos: .right),  // 1 tiles + context menu
+                  .init(rect: CGRect(x: 0.195, y: 0.740, width: 0.805, height: 0.142), badgePos: .above),  // 2 transfers panel
               ]),
               sideBySide: "onboard_finder",
               instructions: ["Right-click a file and pick Download — or double-click it — to save it to your set folder",
@@ -97,7 +111,7 @@ enum OnboardingContent {
               accent: .purple,
               panes: [
                   SpotlightSpec(image: "onboard_rename", spots: [
-                      .init(rect: CGRect(x: 0.390, y: 0.190, width: 0.160, height: 0.150), badgePos: .right), // 1 context menu
+                      .init(rect: CGRect(x: 0.375, y: 0.242, width: 0.143, height: 0.160), badgePos: .right), // 1 context menu
                   ]),
                   SpotlightSpec(image: "onboard_settings", spots: [
                       .init(rect: CGRect(x: 0.345, y: 0.689, width: 0.435, height: 0.100), badgePos: .left),  // 2 download loc
@@ -238,16 +252,18 @@ struct SpotlightCanvas: View {
     /// override image (crossfading in over the previous capture), otherwise
     /// the base image. Replaces the old two-image altImage crossfade.
     @ViewBuilder private var cycleLayer: some View {
-        let n = max(1, spec.spots.count)
+        let segs: [CycleSeg] = spec.cycle.isEmpty
+            ? spec.spots.map { _ in CycleSeg(image: nil, spot: 0) }
+            : spec.cycle
+        let n = max(1, segs.count)
         TimelineView(.animation) { tl in
             let period = 4.0 * Double(n)
             let pf = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: period) / period
             let segF = pf * CGFloat(n)
             let k = Int(segF) % n
             let frac = segF - CGFloat(Int(segF))
-            let cur = (spec.spotImages.indices.contains(k) ? spec.spotImages[k] : nil) ?? spec.image
-            let prevIdx = (k - 1 + n) % n
-            let prev = (spec.spotImages.indices.contains(prevIdx) ? spec.spotImages[prevIdx] : nil) ?? spec.image
+            let cur = segs[k].image ?? spec.image
+            let prev = segs[(k - 1 + n) % n].image ?? spec.image
             ZStack {
                 imageLayer(spec.image)
                 if prev != spec.image {
@@ -299,8 +315,12 @@ struct SpotlightOverlay: View {
 
                 TimelineView(.animation) { tl in
                     let t = tl.date.timeIntervalSince(start)
-                    let n = max(1, spec.spots.count)
-                    let active = Int(t / 4.0) % n
+                    let segs = spec.cycle.isEmpty
+                        ? spec.spots.map { _ in CycleSeg(image: nil, spot: 0) }
+                        : spec.cycle
+                    let n = max(1, segs.count)
+                    let activeIdx = Int(t / 4.0) % n
+                    let active = segs[activeIdx].spot
                     let glow = 0.5 + 0.5 * sin(2 * .pi * t / 1.1)
                     let shimmer = 0.5 + 0.5 * sin(2 * .pi * t / 2.4)   // slow breathing glow
                     ForEach(Array(spec.spots.enumerated()), id: \.offset) { i, s in
