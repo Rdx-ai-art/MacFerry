@@ -53,7 +53,8 @@ struct AboutView: View {
     static let developer = "Rdx-ai-art"
 
     @State private var avatarURL: URL?
-    @State private var repos: [RepoLink] = []
+    @State private var repos: [RepoLink] = AboutView.defaultRepos
+    @State private var online = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -84,9 +85,10 @@ struct AboutView: View {
                     case .success(let img):
                         img.resizable().scaledToFill()
                     case .failure, .empty:
-                        Circle().fill(Color.secondary.opacity(0.25))
+                        // Bundled avatar so the profile pic shows offline too.
+                        Image("about_avatar").resizable().scaledToFill()
                     @unknown default:
-                        Circle().fill(Color.secondary.opacity(0.25))
+                        Image("about_avatar").resizable().scaledToFill()
                     }
                 }
                 .frame(width: 44, height: 44)
@@ -122,7 +124,7 @@ struct AboutView: View {
 
             if !repos.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("RECENT PROJECTS")
+                    Text(online ? "RECENT PROJECTS" : "OTHER PROJECTS")
                         .font(.caption.weight(.semibold))
                         .tracking(1)
                         .foregroundStyle(.secondary)
@@ -178,15 +180,36 @@ struct AboutView: View {
         // Recent repos, most recently pushed first; the raw upstream port
         // ("splash") is excluded — only the user's own launcher counts.
         if let arr = await fetchJSON("https://api.github.com/users/\(Self.developer)/repos?sort=pushed&per_page=8", ua: ua) as? [[String: Any]] {
-            repos = arr.compactMap { r -> RepoLink? in
+            let live = arr.compactMap { r -> RepoLink? in
                 guard let name = r["name"] as? String,
                       let url = r["html_url"] as? String,
                       name.lowercased() != "splash" else { return nil }
                 return RepoLink(name: name, url: url, desc: (r["description"] as? String) ?? "",
                                  icon: Self.icon(for: name))
             }.prefix(4).map { $0 }
+            if !live.isEmpty {
+                repos = live
+                online = true
+            }
         }
     }
+
+    /// Offline fallback list (shown under "OTHER PROJECTS" until a live fetch
+    /// succeeds); icons resolve from local Pinokio/app bundles when present.
+    static let defaultRepos: [RepoLink] = [
+        RepoLink(name: "SplashM1-launcher", url: "https://github.com/Rdx-ai-art/SplashM1-launcher",
+                  desc: "Native macOS app to start, stop and monitor a local Splash-M1 LLM server.",
+                  icon: icon(for: "SplashM1-launcher")),
+        RepoLink(name: "FlashVSR.plus.MAC-pinokio", url: "https://github.com/Rdx-ai-art/FlashVSR.plus.MAC-pinokio",
+                  desc: "MAC ONLY - Metal GPU optimized Pinokio app for FlashVSR+ video upscaling.",
+                  icon: icon(for: "FlashVSR.plus.MAC-pinokio")),
+        RepoLink(name: "SeedVR2-MLX.pinokio", url: "https://github.com/Rdx-ai-art/SeedVR2-MLX.pinokio",
+                  desc: "MAC ONLY - MLX optimized Pinokio app for SeedVR2 upscale models.",
+                  icon: icon(for: "SeedVR2-MLX.pinokio")),
+        RepoLink(name: "yue2-mlx.pinokio", url: "https://github.com/Rdx-ai-art/yue2-mlx.pinokio",
+                  desc: "MAC ONLY - optimized Pinokio app for YuE2-3B music generation models.",
+                  icon: icon(for: "yue2-mlx.pinokio")),
+    ]
 
     /// Best-effort logo for a repo: the Splash Launcher app bundle icon, or the
     /// Pinokio app's icon.png; nil falls back to a generic symbol in the UI.
