@@ -1,4 +1,4 @@
-# <span style="color:currentColor">Mac</span><span style="color:#0A6ED1">Ferry</span> ⛴️
+<h1 align="center"><span style="color:currentColor">Mac</span><span style="color:#1070F0">Ferry</span> ⛴️</h1>
 
 <div align="center">
 
