@@ -151,13 +151,15 @@ struct AboutView: View {
            let s = av["avatar_url"] as? String {
             avatarURL = URL(string: s)
         }
-        // Recent repos, most recently pushed first.
-        if let arr = await fetchJSON("https://api.github.com/users/\(Self.developer)/repos?sort=pushed&per_page=4", ua: ua) as? [[String: Any]] {
-            repos = arr.prefix(4).compactMap { r in
+        // Recent repos, most recently pushed first; the raw upstream port
+        // ("splash") is excluded — only the user's own launcher counts.
+        if let arr = await fetchJSON("https://api.github.com/users/\(Self.developer)/repos?sort=pushed&per_page=8", ua: ua) as? [[String: Any]] {
+            repos = arr.compactMap { r -> RepoLink? in
                 guard let name = r["name"] as? String,
-                      let url = r["html_url"] as? String else { return nil }
+                      let url = r["html_url"] as? String,
+                      name.lowercased() != "splash" else { return nil }
                 return RepoLink(name: name, url: url, desc: (r["description"] as? String) ?? "")
-            }
+            }.prefix(4).map { $0 }
         }
     }
 
