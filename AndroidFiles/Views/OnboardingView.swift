@@ -45,6 +45,9 @@ struct SpotlightSpec {
     var aspect: CGFloat = 1.325
     var spots: [SpotlightShot]
     var altImage: String? = nil   // crossfaded alternates (grid⇄list)
+    /// Per-spot screenshot overrides, parallel to `spots` (nil = base image).
+    /// Lets a step show a different capture while a given spot is highlighted.
+    var spotImages: [String?] = []
 }
 
 // MARK: - Step model
@@ -73,10 +76,10 @@ enum OnboardingContent {
         .init(title: "Step 2 · Explore the cargo hold",
               intro: "Browse your phone's storage the way you'd expect — fast and familiar.",
               accent: .teal,
-              spotlight: SpotlightSpec(image: "onboard_root_grid", spots: [
+              spotlight: SpotlightSpec(image: "onboard_step2_grid", spots: [
                   .init(rect: CGRect(x: 0.862, y: 0.012, width: 0.030, height: 0.028), badgePos: .left),   // 1 view toggle
                   .init(rect: CGRect(x: 0.230, y: 0.062, width: 0.600, height: 0.042), badgePos: .right), // 2 search
-              ], altImage: "onboard_root_list"),
+              ], spotImages: ["onboard_root_list", "onboard_step2_search"]),
               instructions: ["Switch between grid and list view",
                               "Search to find anything instantly in the current directory"]),
         .init(title: "Step 3 · Ship the goods",
@@ -97,7 +100,7 @@ enum OnboardingContent {
                       .init(rect: CGRect(x: 0.390, y: 0.190, width: 0.160, height: 0.150), badgePos: .right), // 1 context menu
                   ]),
                   SpotlightSpec(image: "onboard_settings", spots: [
-                      .init(rect: CGRect(x: 0.350, y: 0.500, width: 0.430, height: 0.100), badgePos: .left),  // 2 download loc
+                      .init(rect: CGRect(x: 0.345, y: 0.689, width: 0.435, height: 0.100), badgePos: .left),  // 2 download loc
                   ]),
               ],
               instructions: ["Right-click a file to rename or delete (with confirmation)",
@@ -220,34 +223,52 @@ struct SpotlightCanvas: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
-        .overlay(alternateLayer)
+        // Heavier drop shadow + dark outline so the capture reads clearly
+        // against the light-blue tutorial background.
+        .shadow(color: .black.opacity(0.55), radius: 18, y: 8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Color.black.opacity(0.5), lineWidth: 1)
+        )
+        .overlay(cycleLayer)
         .overlay(SpotlightOverlay(spec: spec, accent: accent, start: start, numberStart: numberStart))
     }
 
-    @ViewBuilder private var alternateLayer: some View {
-        if let alt = spec.altImage {
-            TimelineView(.animation) { tl in
-                // Crossfade is tied to the spotlight cycle so the grid/list switch
-                // happens while the view-toggle icon is highlighted, and stays put
-                // while search is highlighted.
-                let period = CGFloat(4.0 * Double(max(1, spec.spots.count)))
-                let pf = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: period) / period
-                let op: Double = pf < 0.12 ? 0
-                              : pf < 0.30 ? Double(smooth((pf - 0.12) / 0.18))
-                              : pf < 0.88 ? 1
-                              : 1 - Double(smooth((pf - 0.88) / 0.12))
-                Group {
-                    if fill {
-                        Image(alt).resizable().scaledToFill()
-                    } else {
-                        Image(alt).resizable().scaledToFit()
-                    }
+    /// Per-spot screenshot cycle: while spot k is highlighted, show its
+    /// override image (crossfading in over the previous capture), otherwise
+    /// the base image. Replaces the old two-image altImage crossfade.
+    @ViewBuilder private var cycleLayer: some View {
+        let n = max(1, spec.spots.count)
+        TimelineView(.animation) { tl in
+            let period = 4.0 * Double(n)
+            let pf = CGFloat(tl.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: period) / period
+            let segF = pf * CGFloat(n)
+            let k = Int(segF) % n
+            let frac = segF - CGFloat(Int(segF))
+            let cur = (spec.spotImages.indices.contains(k) ? spec.spotImages[k] : nil) ?? spec.image
+            let prevIdx = (k - 1 + n) % n
+            let prev = (spec.spotImages.indices.contains(prevIdx) ? spec.spotImages[prevIdx] : nil) ?? spec.image
+            ZStack {
+                imageLayer(spec.image)
+                if prev != spec.image {
+                    imageLayer(prev).opacity(frac < 0.15 ? 1 - Double(smooth(Double(frac / 0.15))) : 0)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .opacity(op)
+                if cur != spec.image {
+                    imageLayer(cur).opacity(frac < 0.15 ? Double(smooth(Double(frac / 0.15))) : 1)
+                }
             }
         }
+    }
+
+    @ViewBuilder private func imageLayer(_ name: String) -> some View {
+        Group {
+            if fill {
+                Image(name).resizable().scaledToFill()
+            } else {
+                Image(name).resizable().scaledToFit()
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -530,7 +551,11 @@ private struct TransferVoyage: View {
                         SpotlightCanvas(spec: spec, accent: accent, start: start)
                         Image(sideImage).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
+                            .shadow(color: .black.opacity(0.55), radius: 18, y: 8)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(Color.black.opacity(0.5), lineWidth: 1)
+                            )
                     }
                     .frame(width: W, height: H)
 
