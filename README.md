@@ -1,80 +1,160 @@
-# AndroidFiles
+# MacFerry ⛴️
 
-A native macOS app for transferring files between your Mac and Android device over USB (MTP protocol). Built with SwiftUI and the Liquid Glass design language.
+<div align="center">
 
-## Features
+![Logo](screenshots/logo.png)
 
-- **USB file transfer** — browse, upload, and download files over MTP (Media Transfer Protocol)
-- **Drag & drop** — drag files from Finder directly into the app to upload them to your phone
-- **Grid & List views** — switch between icon grid and detailed list
-- **Multi-storage support** — browse internal storage and SD card separately
-- **Transfer progress** — real-time progress bar with speed and ETA
-- **Folder navigation** — breadcrumb navigation, create/delete/rename folders
-- **Search** — filter files in the current folder
-- **Auto-detect** — automatically finds connected Android devices
+**Android File Transfer for macOS — over USB, at native speed.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey)
+![Arch](https://img.shields.io/badge/arch-arm64-orange)
+
+</div>
+
+A native SwiftUI app that browses and moves files between your Mac and any
+Android phone over **USB MTP** — grid or list view, two-way drag & drop, live
+transfer progress, rename/delete with confirmation, an in-app guided tour, and
+automatic update checks against GitHub Releases. No cables-of-doom drivers, no
+phone software beyond enabling MTP mode.
+
+> **Built on vendored libmtp** (statically linked) — the app bundle is
+> self-contained; no Homebrew, no kernel extensions, no companion daemon.
+
+## What it does
+
+- **Auto-detects devices** — polls USB every 5 s; the phone shows up in the
+  sidebar the moment you plug it in and pick *File transfer (MTP)* mode.
+  Disconnects are detected proactively, not on the next failed operation.
+- **Browse storage volumes** — internal storage and SD card side by side, with
+  free-space bars per volume.
+- **Grid & list views** — icon grid or a Finder-style sortable table (Name /
+  Date Modified / Size / Kind); click a column header to sort, again to reverse.
+- **Selection the Mac way** — ⌘-click to add/remove, ⇧-click for ranges,
+  Shift+arrows to grow, rubber-band marquee select in grid view.
+- **Two-way drag & drop** — drag Finder files into the app to upload into the
+  current folder; drag app items onto Finder to copy them out (folders travel
+  as complete trees).
+- **Downloads with a live panel** — double-click or right-click → *Download*
+  saves into your chosen folder; the Transfers panel shows per-file progress,
+  speed and completion state.
+- **Tidy-up tools** — create folders, rename, delete (always with a
+  confirmation dialog), breadcrumb navigation, back/forward history, home.
+- **Search** — filters the current folder as you type (scoped by design).
+- **Guided onboarding** — a "Board the ferry" tour on first launch (replayable
+  from Settings) with spotlight callouts over real captures of the app.
+- **In-app updates** — checks GitHub Releases on launch (toggleable in
+  Settings); a sidebar banner appears when a newer build exists, opening a
+  changelog sheet with one-click download & install.
+- **Custom About panel** — wordmark, version, developer identity with live
+  GitHub profile/projects (offline-safe fallback list bundled).
 
 ## Requirements
 
-- macOS 26.0 or later
-- An Android device with USB file transfer (MTP) mode enabled
-- libusb (installed via Homebrew: `brew install libusb`)
+| Component | Minimum | Notes |
+|-----------|---------|-------|
+| **Chip** | Apple Silicon (M1+) | Binary is arm64-thin; Intel Macs unsupported |
+| **OS** | macOS 26+ | Built against the 26 SDK |
+| **Phone** | Any Android with MTP | Select *File transfer* mode when prompted |
+| **Cable** | Data-capable USB | Charge-only cables won't enumerate |
 
-## Building
+## Installation
+
+### From a release (recommended)
+
+1. Download `MacFerry.zip` from [GitHub Releases](../../releases).
+2. Unzip and drag **MacFerry.app** into `/Applications`.
+3. First launch: the app is ad-hoc signed (not notarized), so right-click →
+   **Open** the first time if Gatekeeper complains.
+
+### Build from source
 
 ```bash
-cd AndroidFiles
+git clone https://github.com/Rdx-ai-art/MacFerry.git
+cd MacFerry
 xcodegen generate
-xcodebuild -project AndroidFiles.xcodeproj -scheme AndroidFiles -configuration Debug build
+xcodebuild -project AndroidFiles.xcodeproj -scheme AndroidFiles \
+  -configuration Release -derivedDataPath ./build build
+open ./build/Build/Products/Release/MacFerry.app
 ```
 
-Or open `AndroidFiles.xcodeproj` in Xcode and hit Cmd+R.
+libmtp ships prebuilt as a static library under `libmtp/` — nothing else to
+install.
 
-## Usage
+## How to use
 
-1. Connect your Android device via USB
-2. On your phone, select **File Transfer / MTP** mode (usually appears as a notification)
-3. The app will auto-detect the device and show its storage volumes
-4. Browse files, drag files from Finder to upload, double-click files to download
+1. Plug your phone in over USB and choose **File transfer / MTP** on the phone.
+2. MacFerry detects it; click the device in the sidebar, then its storage volume.
+3. Browse in grid or list view; ⌘/⇧-click or marquee-select files.
+4. **Download:** double-click a file, or right-click → *Download*.
+   **Upload:** drag Finder files onto the pane. **Export:** drag app items onto Finder.
+5. Watch progress in the Transfers panel; open the destination folder anytime
+   from its context menu or Settings.
+6. New here? The tour walks through all of this on first launch — replay it
+   from **Settings → Show Tutorial…** anytime.
 
-## Project Structure
+## 📸 Screenshots
+
+![Main grid view with connected device](screenshots/main-grid.png)
+
+![List view with sortable columns](screenshots/list-view.png)
+
+![Context menu download + live Transfers panel](screenshots/transfers-context-menu.png)
+
+![Settings — download location](screenshots/settings-download-location.png)
+
+## Project structure
 
 ```
-AndroidFiles/
-├── project.yml                  # XcodeGen project specification
-├── AndroidFiles.xcodeproj/      # Generated Xcode project
+MacFerry/
+├── project.yml                      # XcodeGen spec (product name MacFerry)
+├── AndroidFiles.xcodeproj/          # Generated project
 ├── AndroidFiles/
-│   ├── AndroidFilesApp.swift    # App entry point + menu commands
-│   ├── Models/
-│   │   └── Models.swift         # Data models (Device, Entry, Transfer)
+│   ├── AndroidFilesApp.swift        # App entry, menu commands, Settings window
+│   ├── Models/Models.swift          # DeviceInfo / ConnectedDevice / MTPEntry / Transfer
 │   ├── Services/
-│   │   ├── MTPService.swift     # libmtp C wrapper (async/await)
-│   │   └── AppModel.swift       # Central state management (@Observable)
+│   │   ├── MTPService.swift         # libmtp C wrapper, serialized queue, progress bridge
+│   │   ├── AppModel.swift           # @Observable state: devices, browsing, transfers, updates
+│   │   └── UpdateChecker.swift      # GitHub Releases poller + semver compare
 │   ├── Views/
-│   │   ├── ContentView.swift    # Main NavigationSplitView + toolbar
-│   │   ├── SidebarView.swift    # Device list + storage volumes
-│   │   ├── FileBrowserView.swift # File grid/list + drag-drop
-│   │   └── TransferPanelView.swift # Transfer progress panel
-│   └── Resources/
-│       ├── Info.plist
-│       └── Assets.xcassets/
-└── libmtp/
-    ├── include/                 # libmtp headers + module map
-    └── lib/libmtp.a            # Pre-built static library
+│   │   ├── ContentView.swift        # Split view, toolbar hairline, update sheet host
+│   │   ├── SidebarView.swift        # Devices list, update banner, branding lockup
+│   │   ├── FileBrowserView.swift    # Grid/list, search, drag-drop, context menus
+│   │   ├── OnboardingView.swift     # "Board the ferry" tour + spotlight overlays
+│   │   ├── UpdateSheet.swift        # Changelog + download/install sheet
+│   │   ├── AboutView.swift          # Branded about panel w/ GitHub data
+│   │   └── ErrorBanner.swift        # Non-modal error surface
+│   └── Resources/Assets.xcassets/   # App icon, accent color, tour captures, avatar
+├── libmtp/                          # Vendored headers + static libmtp.a
+├── screenshots/                     # README imagery
+└── LICENSE                          # MIT
 ```
 
-## Architecture
+## Architecture notes
 
-- **MTPService** — wraps libmtp's C API with Swift async/await. All libmtp calls are serialized on a dedicated dispatch queue (libmtp is not thread-safe). Progress callbacks bridge C → Swift via an `@unchecked Sendable` context object.
-- **AppModel** — `@Observable @MainActor` class that owns all UI state. Calls MTPService and publishes results.
-- **Views** — pure SwiftUI, no AppKit bridging needed. Uses `NavigationSplitView`, `Table`, `LazyVGrid`, and `.dropDestination` for the native Mac feel.
+- **MTPService** serializes every libmtp call on a dedicated queue (libmtp is
+  not thread-safe) and bridges C progress callbacks into Swift via an
+  `@unchecked Sendable` context. Mid-transfer cancels are deliberately absent:
+  aborting an MTP stream wedges the device's USB stack until a physical replug.
+- **AppModel** owns all UI state (`@Observable @MainActor`); views stay pure
+  SwiftUI (`NavigationSplitView`, `LazyVGrid`, `Table`, `.dropDestination`).
+- **Updates** compare the latest GitHub release tag against
+  `CFBundleShortVersionString`; installs replace the running bundle in place and
+  relaunch through a detached helper that waits for the old PID to exit.
 
-## Known Limitations
+## Known limitations
 
-- Upload of entire folder trees (currently files only; folders are created but contents must be dragged individually)
-- Drag-from-app-to-Finder (export) is not yet implemented — use double-click or context menu to download
-- No app icon yet (uses default)
-- Device disconnection is detected on next operation failure, not proactively
+- Folder-tree upload copies contents file-by-file; deeply nested trees are slow.
+- Search is scoped to the current folder only (by design).
+- Ad-hoc signed, not notarized — expect a Gatekeeper prompt on first run.
+- arm64-only binary; Intel Macs need a local rebuild.
 
 ## License
 
-libmtp is LGPL-2.1. This app is provided as-is for personal use.
+MacFerry is released under the [MIT License](LICENSE).
+Bundled **libmtp** remains LGPL-2.1 (vendored static library, unmodified).
+
+## Developer
+
+Built by **[Rdx-ai-art](https://github.com/Rdx-ai-art)** — see the in-app
+About panel for links to this repo and recent projects.
