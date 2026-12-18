@@ -12,6 +12,8 @@
 
 </div>
 
+> **All aboard MacFerry—the easiest way to shuttle files between your Mac and Android with a simple drag and drop. Just plug in your device and glide your photos, music, and documents right across the dock!**
+
 A native SwiftUI app that browses and moves files between your Mac and any
 Android phone over **USB MTP** — grid or list view, two-way drag & drop, live
 transfer progress, rename/delete with confirmation, an in-app guided tour, and
