@@ -186,15 +186,22 @@ struct SpotlightCanvas: View {
     let accent: Color
     let start: Date
     var numberStart: Int = 1
+    /// Fill the allotted frame (crop edges) instead of letterboxing — used by
+    /// multi-pane steps so the screenshots hug the title/instructions tightly.
+    var fill: Bool = false
 
     var body: some View {
-        Image(spec.image)
-            .resizable()
-            .scaledToFit()
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
-            .overlay(alternateLayer)
-            .overlay(SpotlightOverlay(spec: spec, accent: accent, start: start, numberStart: numberStart))
+        Group {
+            if fill {
+                Image(spec.image).resizable().scaledToFill()
+            } else {
+                Image(spec.image).resizable().scaledToFit()
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
+        .overlay(alternateLayer)
+        .overlay(SpotlightOverlay(spec: spec, accent: accent, start: start, numberStart: numberStart))
     }
 
     @ViewBuilder private var alternateLayer: some View {
@@ -209,11 +216,15 @@ struct SpotlightCanvas: View {
                               : pf < 0.30 ? Double(smooth((pf - 0.12) / 0.18))
                               : pf < 0.88 ? 1
                               : 1 - Double(smooth((pf - 0.88) / 0.12))
-                Image(alt)
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .opacity(op)
+                Group {
+                    if fill {
+                        Image(alt).resizable().scaledToFill()
+                    } else {
+                        Image(alt).resizable().scaledToFit()
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .opacity(op)
             }
         }
     }
@@ -430,7 +441,7 @@ private struct FeaturePage: View {
     let step: OnboardingStep
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             Text(step.title).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
             Text(step.intro).font(.callout).foregroundStyle(.white.opacity(0.85))
                 .multilineTextAlignment(.center).frame(maxWidth: 560)
@@ -439,16 +450,19 @@ private struct FeaturePage: View {
                 HStack(spacing: 12) {
                     ForEach(Array(panes.enumerated()), id: \.offset) { i, spec in
                         SpotlightCanvas(spec: spec, accent: step.accent, start: Date(),
-                                         numberStart: numberOffset(panes, i))
+                                         numberStart: numberOffset(panes, i), fill: true)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
                 .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let spec = step.spotlight {
                 if let side = step.sideBySide {
                     TransferVoyage(spec: spec, sideImage: side, accent: step.accent)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     SpotlightNumbered(spec: spec, accent: step.accent)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
 
@@ -456,6 +470,7 @@ private struct FeaturePage: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func numberOffset(_ panes: [SpotlightSpec], _ i: Int) -> Int {
@@ -488,8 +503,8 @@ private struct TransferVoyage: View {
 
                 ZStack {
                     HStack(spacing: 16) {
-                        SpotlightCanvas(spec: spec, accent: accent, start: start)
-                        Image(sideImage).resizable().scaledToFit()
+                        SpotlightCanvas(spec: spec, accent: accent, start: start, fill: true)
+                        Image(sideImage).resizable().scaledToFill()
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .shadow(color: .black.opacity(0.4), radius: 12, y: 5)
                     }
