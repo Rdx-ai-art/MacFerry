@@ -7,6 +7,8 @@ struct SidebarView: View {
     
     var body: some View {
         VStack(spacing: 0) {
+            // Breathing room below the toolbar divider before "Devices".
+            Color.clear.frame(height: 10)
             List(selection: Binding(
                 get: { model.selectedStorageId },
                 set: { newValue in
