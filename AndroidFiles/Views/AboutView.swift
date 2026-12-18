@@ -262,7 +262,7 @@ enum AboutWindowPresenter {
             let w = NSWindow(contentViewController: hosting)
             w.styleMask = [.titled, .closable]
             w.title = "About MacFerry"
-            w.backgroundColor = NSColor(FerryPalette.panelDark)
+            FerryWindowChrome.apply(w)
             w.isReleasedWhenClosed = false
             w.setContentSize(hosting.view.fittingSize)
             w.center()

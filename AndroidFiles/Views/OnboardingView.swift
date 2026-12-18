@@ -10,6 +10,24 @@ enum FerryPalette {
     static let panelDark = Color(red: 0.025, green: 0.11, blue: 0.23)
 }
 
+/// Applies the MacFerry window chrome to auxiliary windows (About, Settings):
+/// navy background, transparent title bar so it blends with the content, and
+/// dark aqua appearance so traffic lights / titles / form outlines match.
+enum FerryWindowChrome {
+    static func apply(_ w: NSWindow) {
+        w.backgroundColor = NSColor(FerryPalette.panelDark)
+        w.styleMask.insert(.fullSizeContentView)
+        w.titlebarAppearsTransparent = true
+        w.appearance = NSAppearance(named: .darkAqua)
+        // Paint the content layer navy too: with a transparent title bar the
+        // layer shows through, immune to SwiftUI resetting window.backgroundColor.
+        if let cv = w.contentView {
+            cv.wantsLayer = true
+            cv.layer?.backgroundColor = NSColor(FerryPalette.panelDark).cgColor
+        }
+    }
+}
+
 // MARK: - Spotlight model
 
 enum BadgePos { case left, right, above, below }

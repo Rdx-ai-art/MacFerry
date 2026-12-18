@@ -87,6 +87,7 @@ struct SidebarView: View {
 /// ("MacFerry" wordmark + mint tagline), and the Settings/Help buttons tucked
 /// under the text column — empty space beneath the icon. Centered in sidebar.
 private struct SidebarBrand: View {
+    @Environment(AppModel.self) private var model
     @State private var showHelp = false
 
     /// Tagline green sampled from the reference mockup (#9EF5C0 — bright
@@ -132,7 +133,9 @@ private struct SidebarBrand: View {
                         .foregroundStyle(taglineGreen)
 
                     HStack(spacing: 12) {
-                        SettingsLink {
+                        Button {
+                            SettingsWindowPresenter.show(model: model)
+                        } label: {
                             Image(systemName: "gearshape")
                                 .font(.system(size: 13))
                         }

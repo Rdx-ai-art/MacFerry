@@ -80,12 +80,37 @@ struct AndroidFilesApp: App {
                 .keyboardShortcut("]", modifiers: .command)
                 .disabled(model.forwardHistory.isEmpty)
             }
+            // Preferences as a hand-rolled window so its chrome matches the
+            // main app (navy body, transparent title bar) exactly.
+            CommandGroup(after: .appInfo) {
+                Button("Settings…") {
+                    SettingsWindowPresenter.show(model: model)
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
         }
-        
-        Settings {
-            SettingsView()
-                .environment(model)
+    }
+}
+
+/// Cached, chrome-matched preferences window (Cmd+, / sidebar gear).
+@MainActor
+enum SettingsWindowPresenter {
+    private static var window: NSWindow?
+
+    static func show(model: AppModel) {
+        if window == nil {
+            let hosting = NSHostingController(rootView: SettingsView().environment(model))
+            let w = NSWindow(contentViewController: hosting)
+            w.styleMask = [.titled, .closable]
+            w.title = "MacFerry Settings"
+            FerryWindowChrome.apply(w)
+            w.isReleasedWhenClosed = false
+            w.setContentSize(hosting.view.fittingSize)
+            w.center()
+            window = w
         }
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 
@@ -154,7 +179,9 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .background(FerryPalette.panelDark)
         .preferredColorScheme(.dark)
+        .ignoresSafeArea(edges: .top)
         .frame(width: 520)
+        .padding(.top, 34)
         .padding()
     }
     
