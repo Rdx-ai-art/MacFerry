@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Logo](screenshots/logo.png)
+<img src="screenshots/logo.png" width="120" alt="MacFerry logo" />
 
 **Android File Transfer for macOS — over USB, at native speed.**
 
@@ -13,6 +13,8 @@
 </div>
 
 > **All aboard MacFerry—the easiest way to shuttle files between your Mac and Android with a simple drag and drop. Just plug in your device and glide your photos, music, and documents right across the dock!**
+> 
+![Main grid view with connected device](screenshots/main-grid.png)
 
 A native SwiftUI app that browses and moves files between your Mac and any
 Android phone over **USB MTP** — grid or list view, two-way drag & drop, live
@@ -23,7 +25,7 @@ phone software beyond enabling MTP mode.
 > **Built on vendored libmtp** (statically linked) — the app bundle is
 > self-contained; no Homebrew, no kernel extensions, no companion daemon.
 
-## What it does
+## Features
 
 - **Auto-detects devices** — polls USB every 5 s; the phone shows up in the
   sidebar the moment you plug it in and pick *File transfer (MTP)* mode.
@@ -48,8 +50,7 @@ phone software beyond enabling MTP mode.
 - **In-app updates** — checks GitHub Releases on launch (toggleable in
   Settings); a sidebar banner appears when a newer build exists, opening a
   changelog sheet with one-click download & install.
-- **Custom About panel** — wordmark, version, developer identity with live
-  GitHub profile/projects (offline-safe fallback list bundled).
+- **Keyboard Shortcuts** - check the help(?) pane for all the shortcuts in app.
 
 ## Requirements
 
@@ -67,7 +68,7 @@ phone software beyond enabling MTP mode.
 1. Download `MacFerry.zip` from [GitHub Releases](../../releases).
 2. Unzip and drag **MacFerry.app** into `/Applications`.
 3. First launch: the app is ad-hoc signed (not notarized), so right-click →
-   **Open** the first time if Gatekeeper complains.
+   **Open** the first time if Gatekeeper complains or open System Settings → Privacy & Security and click Open Anyway( if app is shown as damaged).
 
 ### Build from source
 
