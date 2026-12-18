@@ -101,13 +101,10 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.4), value: model.hasSeenOnboarding)
         .background(WindowChromeHider(active: !model.hasSeenOnboarding))
         // Hairline separating the toolbar band from the content panes.
-        // Sits a few points below the toolbar edge so it never crosses the
-        // toolbar's own vertical separators.
         .safeAreaInset(edge: .top) {
             Rectangle()
-                .fill(Color.white.opacity(0.08))
+                .fill(Color.white.opacity(0.10))
                 .frame(height: 1)
-                .padding(.top, 52)
         }
     }
 }
