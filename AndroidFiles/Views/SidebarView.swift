@@ -9,9 +9,6 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             // Breathing room below the toolbar divider before "Devices".
             Color.clear.frame(height: 10)
-            if model.updateChecker.isUpdateAvailable {
-                UpdateBanner()
-            }
             List(selection: Binding(
                 get: { model.selectedStorageId },
                 set: { newValue in
@@ -62,6 +59,11 @@ struct SidebarView: View {
             }
             }
             .listStyle(.sidebar)
+
+            // Update notice sits just above the branding divider at the bottom.
+            if model.updateChecker.isUpdateAvailable {
+                UpdateBanner()
+            }
 
             Divider()
 
