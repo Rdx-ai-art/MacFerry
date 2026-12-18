@@ -45,6 +45,7 @@ struct AboutView: View {
         let name: String
         let url: String
         let desc: String
+        var icon: NSImage?
     }
 
     static let profileURL = "https://github.com/Rdx-ai-art"
@@ -105,13 +106,16 @@ struct AboutView: View {
                         .foregroundStyle(Color.accentColor)
                 }
                 .help("Open GitHub profile")
+                .linkCursor()
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
 
             HStack(spacing: 18) {
                 Link("GitHub Profile", destination: URL(string: Self.profileURL)!)
+                    .linkCursor()
                 Link("MacFerry Repository", destination: URL(string: Self.repoURL)!)
+                    .linkCursor()
             }
             .font(.callout)
             .padding(.bottom, 16)
@@ -123,15 +127,33 @@ struct AboutView: View {
                         .tracking(1)
                         .foregroundStyle(.secondary)
                     ForEach(repos) { r in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Link(r.name, destination: URL(string: r.url)!)
-                                .font(.callout.weight(.medium))
-                            if !r.desc.isEmpty {
-                                Text(r.desc)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
+                        HStack(alignment: .top, spacing: 10) {
+                            Group {
+                                if let icon = r.icon {
+                                    Image(nsImage: icon)
+                                        .resizable()
+                                        .interpolation(.high)
+                                        .frame(width: 26, height: 26)
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                } else {
+                                    Image(systemName: "shippingbox.fill")
+                                        .font(.system(size: 20))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 26, height: 26)
+                                }
                             }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Link(r.name, destination: URL(string: r.url)!)
+                                    .font(.callout.weight(.medium))
+                                    .linkCursor()
+                                if !r.desc.isEmpty {
+                                    Text(r.desc)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                            Spacer(minLength: 0)
                         }
                     }
                 }
@@ -158,9 +180,41 @@ struct AboutView: View {
                 guard let name = r["name"] as? String,
                       let url = r["html_url"] as? String,
                       name.lowercased() != "splash" else { return nil }
-                return RepoLink(name: name, url: url, desc: (r["description"] as? String) ?? "")
+                return RepoLink(name: name, url: url, desc: (r["description"] as? String) ?? "",
+                                 icon: Self.icon(for: name))
             }.prefix(4).map { $0 }
         }
+    }
+
+    /// Best-effort logo for a repo: the Splash Launcher app bundle icon, or the
+    /// Pinokio app's icon.png; nil falls back to a generic symbol in the UI.
+    static func icon(for name: String) -> NSImage? {
+        let lower = name.lowercased()
+        if lower.contains("splash") || lower.contains("launcher") {
+            for p in ["/Applications/Splash Launcher.app",
+                      "/Users/R/Documents/soft/AI/Splash-M1/Launcher-M1-src/dist/Splash Launcher.app"] {
+                if FileManager.default.fileExists(atPath: p) {
+                    return NSWorkspace.shared.icon(forFile: p)
+                }
+            }
+            return nil
+        }
+        // Pinokio folders may carry suffixes the GitHub name lacks (e.g.
+        // "SeedVR2-MLX-github.pinokio.git" vs repo "SeedVR2-MLX.pinokio"),
+        // so match by stem containment rather than exact equality.
+        let stem = name.lowercased()
+            .replacingOccurrences(of: ".pinokio", with: "")
+            .replacingOccurrences(of: ".git", with: "")
+        if stem.count >= 6,
+           let entries = try? FileManager.default.contentsOfDirectory(atPath: "/Users/R/pinokio/api") {
+            for e in entries where e.lowercased().contains(stem) {
+                for f in ["icon.png", "assets/icon.png"] {
+                    let p = "/Users/R/pinokio/api/\(e)/\(f)"
+                    if let img = NSImage(contentsOfFile: p) { return img }
+                }
+            }
+        }
+        return nil
     }
 
     private func fetchJSON(_ string: String, ua: String) async -> Any? {
@@ -182,6 +236,15 @@ struct AboutView: View {
     private var copyright: String {
         Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String
             ?? "Copyright © 2026. All rights reserved."
+    }
+}
+
+/// Hand cursor on hover for plain SwiftUI links (which don't set one by default).
+extension View {
+    func linkCursor() -> some View {
+        onHover { inside in
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
     }
 }
 
