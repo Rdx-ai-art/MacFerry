@@ -111,7 +111,7 @@ enum OnboardingContent {
               accent: .purple,
               panes: [
                   SpotlightSpec(image: "onboard_rename", spots: [
-                      .init(rect: CGRect(x: 0.375, y: 0.242, width: 0.175, height: 0.160), badgePos: .right), // 1 context menu
+                      .init(rect: CGRect(x: 0.375, y: 0.242, width: 0.155, height: 0.160), badgePos: .right), // 1 context menu
                   ]),
                   SpotlightSpec(image: "onboard_settings", spots: [
                       .init(rect: CGRect(x: 0.345, y: 0.689, width: 0.435, height: 0.100), badgePos: .left),  // 2 download loc
