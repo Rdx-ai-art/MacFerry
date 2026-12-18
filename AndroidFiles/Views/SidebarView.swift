@@ -95,7 +95,7 @@ private struct SidebarBrand: View {
     private let taglineGreen = Color(.sRGB, red: 158.0/255, green: 245.0/255, blue: 192.0/255)
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 6) {
             // Icon — tallest element; opens About.
             Button {
                 AboutWindowPresenter.show()
@@ -103,7 +103,7 @@ private struct SidebarBrand: View {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 80, height: 80)
+                    .frame(width: 64, height: 64)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -113,25 +113,25 @@ private struct SidebarBrand: View {
             }
 
             // Text column: wordmark, tagline, then Settings/Help beneath.
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 0) {
                     Text("Mac")
-                        .font(.system(size: 27, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(Color.primary)
                     Text("Ferry")
-                        .font(.system(size: 28, weight: .semibold))
+                        .font(.system(size: 23, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                 }
 
                 // Tagline + buttons wrapped in a centered VStack so the
                 // gear/help pair sits centered under the tagline above it.
-                VStack(spacing: 6) {
+                VStack(spacing: 5) {
                     Text("ANDROID FILE TRANSFER")
-                        .font(.system(size: 8, weight: .medium))
-                        .tracking(1)
+                        .font(.system(size: 7, weight: .medium))
+                        .tracking(0.8)
                         .foregroundStyle(taglineGreen)
 
-                    HStack(spacing: 14) {
+                    HStack(spacing: 12) {
                         SettingsLink {
                             Image(systemName: "gearshape")
                                 .font(.system(size: 13))
@@ -152,8 +152,8 @@ private struct SidebarBrand: View {
                 }
             }
         }
-        .padding(.top, 12)
-        .padding(.bottom, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
         .sheet(isPresented: $showHelp) {
             HelpSheet()
         }
