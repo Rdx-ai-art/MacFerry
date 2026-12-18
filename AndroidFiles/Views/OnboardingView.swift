@@ -441,7 +441,7 @@ private struct FeaturePage: View {
     let step: OnboardingStep
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 20) {
             Text(step.title).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
             Text(step.intro).font(.callout).foregroundStyle(.white.opacity(0.85))
                 .multilineTextAlignment(.center).frame(maxWidth: 560)
